@@ -42,7 +42,24 @@ async function initDb() {
     );
 
     ALTER TABLE app_users ADD COLUMN IF NOT EXISTS gym_id BIGINT REFERENCES gyms(id);
+    ALTER TABLE app_users ADD COLUMN IF NOT EXISTS phone TEXT;
     ALTER TABLE app_users ADD COLUMN IF NOT EXISTS can_upload_results BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE UNIQUE INDEX IF NOT EXISTS app_users_phone_unique ON app_users(phone) WHERE phone IS NOT NULL AND phone <> '';
+
+    CREATE TABLE IF NOT EXISTS gym_registration_requests (
+      id BIGSERIAL PRIMARY KEY,
+      gym_name TEXT NOT NULL,
+      owner_name TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL,
+      username TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      reviewed_at TIMESTAMPTZ,
+      reviewed_by BIGINT REFERENCES app_users(id)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_username_unique ON gym_registration_requests(username) WHERE status='pending';
+    CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_phone_unique ON gym_registration_requests(phone) WHERE status='pending';
 
     DO $$
     BEGIN
@@ -118,7 +135,8 @@ app.post("/api/auth/login", loginLimiter, asyncRoute(async (req, res) => {
     `SELECT u.id, u.username, u.password_hash, u.role, u.gym_id,
             u.can_upload_results, g.name AS gym_name, g.active AS gym_active
      FROM app_users u LEFT JOIN gyms g ON g.id=u.gym_id
-     WHERE u.username=$1`,
+     WHERE LOWER(u.username)=LOWER($1) OR u.phone=$1
+     LIMIT 1`,
     [username]
   );
   const user = result.rows[0];

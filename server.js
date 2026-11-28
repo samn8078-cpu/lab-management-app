@@ -25,14 +25,35 @@ const pool = new Pool({
 
 async function initDb() {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS gyms (
+      id BIGSERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      active BOOLEAN NOT NULL DEFAULT TRUE
+    );
+
     CREATE TABLE IF NOT EXISTS app_users (
       id BIGSERIAL PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN ('admin','staff')),
+      role TEXT NOT NULL DEFAULT 'staff',
       can_upload_results BOOLEAN NOT NULL DEFAULT FALSE,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE app_users ADD COLUMN IF NOT EXISTS gym_id BIGINT REFERENCES gyms(id);
+    ALTER TABLE app_users ADD COLUMN IF NOT EXISTS can_upload_results BOOLEAN NOT NULL DEFAULT FALSE;
+
+    DO $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'app_users_role_check') THEN
+        ALTER TABLE app_users DROP CONSTRAINT app_users_role_check;
+      END IF;
+      ALTER TABLE app_users ADD CONSTRAINT app_users_role_check
+        CHECK (role IN ('superadmin','gym_admin','staff'));
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$;
+
     CREATE TABLE IF NOT EXISTS subscribers (
       id BIGSERIAL PRIMARY KEY,
       public_id TEXT UNIQUE NOT NULL,
@@ -43,13 +64,16 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       created_by BIGINT REFERENCES app_users(id)
     );
+    ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS gym_id BIGINT REFERENCES gyms(id);
   `);
 
-  const username = process.env.ADMIN_USERNAME.trim();
+  // Preserve the existing first administrator while upgrading the old single-account schema.
+  await pool.query("UPDATE app_users SET role='superadmin', gym_id=NULL WHERE role='admin'");
+  const username = process.env.ADMIN_USERNAME.trim().toLowerCase();
   const passwordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12);
   await pool.query(
     `INSERT INTO app_users (username, password_hash, role)
-     VALUES ($1, $2, 'admin')
+     VALUES ($1, $2, 'superadmin')
      ON CONFLICT (username) DO NOTHING`,
     [username, passwordHash]
   );
@@ -67,39 +91,120 @@ function auth(req, res, next) {
     res.status(401).json({ error: "يلزم تسجيل الدخول من جديد" });
   }
 }
-function adminOnly(req, res, next) {
-  if (req.user?.role !== "admin") return res.status(403).json({ error: "هذه الصلاحية للمدير فقط" });
+function superAdminOnly(req, res, next) {
+  if (req.user?.role !== "superadmin") return res.status(403).json({ error: "هذه الصلاحية للمدير الرئيسي فقط" });
   next();
 }
-
-app.get("/api/health", async (_req, res) => {
-  try {
-    await pool.query("SELECT 1");
-    res.json({ ok: true, database: "connected" });
-  } catch {
-    res.status(503).json({ ok: false, database: "unavailable" });
+function gymMemberOnly(req, res, next) {
+  if (!["gym_admin", "staff"].includes(req.user?.role) || !req.user?.gymId) {
+    return res.status(403).json({ error: "هذا الحساب غير مرتبط بجيم" });
   }
-});
+  next();
+}
+function asyncRoute(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
 
-app.post("/api/auth/login", loginLimiter, async (req, res) => {
-  const username = String(req.body.username || "").trim();
+app.get("/api/health", asyncRoute(async (_req, res) => {
+  await pool.query("SELECT 1");
+  res.json({ ok: true, database: "connected" });
+}));
+
+app.post("/api/auth/login", loginLimiter, asyncRoute(async (req, res) => {
+  const username = String(req.body.username || "").trim().toLowerCase();
   const password = String(req.body.password || "");
-  if (!username || !password) return res.status(400).json({ error: "أدخلي اسم المستخدم وكلمة المرور" });
-  const result = await pool.query("SELECT id, username, password_hash, role, can_upload_results FROM app_users WHERE username=$1", [username]);
+  if (!username || !password) return res.status(400).json({ error: "أدخلي البريد/اسم المستخدم وكلمة المرور" });
+  const result = await pool.query(
+    `SELECT u.id, u.username, u.password_hash, u.role, u.gym_id,
+            u.can_upload_results, g.name AS gym_name, g.active AS gym_active
+     FROM app_users u LEFT JOIN gyms g ON g.id=u.gym_id
+     WHERE u.username=$1`,
+    [username]
+  );
   const user = result.rows[0];
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    return res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+  if (!user || !(await bcrypt.compare(password, user.password_hash)) || (user.gym_id && !user.gym_active)) {
+    return res.status(401).json({ error: "بيانات الدخول غير صحيحة أو الحساب موقوف" });
   }
-  const token = jwt.sign({ sub: String(user.id), username: user.username, role: user.role, canUploadResults: user.can_upload_results }, process.env.JWT_SECRET, { expiresIn: "8h" });
-  res.json({ token, user: { username: user.username, role: user.role, canUploadResults: user.can_upload_results } });
-});
+  const gymId = user.gym_id ? String(user.gym_id) : null;
+  const token = jwt.sign({
+    sub: String(user.id), username: user.username, role: user.role,
+    gymId, gymName: user.gym_name || null,
+    canUploadResults: user.can_upload_results
+  }, process.env.JWT_SECRET, { expiresIn: "8h" });
+  res.json({ token, user: {
+    username: user.username, role: user.role, gymId,
+    gymName: user.gym_name || null, canUploadResults: user.can_upload_results
+  }});
+}));
 
-app.get("/api/subscribers", auth, async (_req, res) => {
-  const result = await pool.query("SELECT public_id AS id, name, phone, tests, total, created_at AS created FROM subscribers ORDER BY created_at DESC");
+// The central administrator creates each gym and its first responsible account together.
+app.post("/api/gyms", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const name = String(req.body.name || "").trim();
+  const username = String(req.body.username || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  if (!name || !username || password.length < 12) {
+    return res.status(400).json({ error: "اسم الجيم واسم دخول المسؤول وكلمة مرور من 12 حرفاً مطلوبة" });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const gymResult = await client.query(
+      "INSERT INTO gyms (name) VALUES ($1) RETURNING id, name, created_at, active",
+      [name]
+    );
+    const gym = gymResult.rows[0];
+    const passwordHash = await bcrypt.hash(password, 12);
+    await client.query(
+      "INSERT INTO app_users (username,password_hash,role,gym_id) VALUES ($1,$2,'gym_admin',$3)",
+      [username, passwordHash, gym.id]
+    );
+    await client.query("COMMIT");
+    res.status(201).json({ gym: { ...gym, id: String(gym.id) }, managerUsername: username });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error.code === "23505") return res.status(409).json({ error: "اسم الدخول مستخدم مسبقاً" });
+    throw error;
+  } finally {
+    client.release();
+  }
+}));
+
+app.get("/api/gyms", auth, superAdminOnly, asyncRoute(async (_req, res) => {
+  const result = await pool.query(
+    `SELECT g.id, g.name, g.active, g.created_at,
+      COUNT(DISTINCT s.id)::int AS subscriber_count
+     FROM gyms g LEFT JOIN subscribers s ON s.gym_id=g.id
+     GROUP BY g.id ORDER BY g.created_at DESC`
+  );
   res.json(result.rows);
-});
+}));
 
-app.post("/api/subscribers", auth, async (req, res) => {
+app.patch("/api/gyms/:id/status", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const active = req.body.active;
+  if (typeof active !== "boolean") return res.status(400).json({ error: "حالة الجيم غير صحيحة" });
+  const result = await pool.query("UPDATE gyms SET active=$1 WHERE id=$2 RETURNING id,name,active", [active, req.params.id]);
+  if (!result.rowCount) return res.status(404).json({ error: "الجيم غير موجود" });
+  res.json(result.rows[0]);
+}));
+
+app.get("/api/subscribers", auth, asyncRoute(async (req, res) => {
+  let result;
+  if (req.user.role === "superadmin") {
+    const gymId = req.query.gymId ? Number(req.query.gymId) : null;
+    result = gymId
+      ? await pool.query("SELECT public_id AS id,name,phone,tests,total,created_at AS created,gym_id AS \"gymId\" FROM subscribers WHERE gym_id=$1 ORDER BY created_at DESC", [gymId])
+      : await pool.query("SELECT public_id AS id,name,phone,tests,total,created_at AS created,gym_id AS \"gymId\" FROM subscribers ORDER BY created_at DESC");
+  } else {
+    if (!req.user.gymId) return res.status(403).json({ error: "الحساب غير مرتبط بجيم" });
+    result = await pool.query(
+      "SELECT public_id AS id,name,phone,tests,total,created_at AS created FROM subscribers WHERE gym_id=$1 ORDER BY created_at DESC",
+      [Number(req.user.gymId)]
+    );
+  }
+  res.json(result.rows);
+}));
+
+app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
   const phone = String(req.body.phone || "").trim();
   const tests = Array.isArray(req.body.tests) ? req.body.tests.filter(x => typeof x === "string").slice(0, 50) : [];
@@ -107,32 +212,33 @@ app.post("/api/subscribers", auth, async (req, res) => {
   if (!name || !Number.isFinite(total) || total < 0) return res.status(400).json({ error: "بيانات المشترك غير مكتملة" });
   const publicId = "LAB-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
   const result = await pool.query(
-    `INSERT INTO subscribers (public_id,name,phone,tests,total,created_by)
-     VALUES ($1,$2,$3,$4::jsonb,$5,$6)
+    `INSERT INTO subscribers (public_id,name,phone,tests,total,created_by,gym_id)
+     VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7)
      RETURNING public_id AS id,name,phone,tests,total,created_at AS created`,
-    [publicId, name, phone, JSON.stringify(tests), total, Number(req.user.sub)]
+    [publicId, name, phone, JSON.stringify(tests), total, Number(req.user.sub), Number(req.user.gymId)]
   );
   res.status(201).json(result.rows[0]);
-});
+}));
 
-app.post("/api/users", auth, adminOnly, async (req, res) => {
-  const username = String(req.body.username || "").trim();
+// A gym administrator may create staff only inside their own gym.
+app.post("/api/gym/staff", auth, gymMemberOnly, asyncRoute(async (req, res) => {
+  if (req.user.role !== "gym_admin") return res.status(403).json({ error: "إضافة الموظفين لمسؤول الجيم فقط" });
+  const username = String(req.body.username || "").trim().toLowerCase();
   const password = String(req.body.password || "");
-  const role = req.body.role === "admin" ? "admin" : "staff";
   const canUpload = req.body.canUploadResults === true;
-  if (!username || password.length < 12) return res.status(400).json({ error: "اسم المستخدم مطلوب وكلمة المرور يجب أن تكون 12 حرفاً على الأقل" });
+  if (!username || password.length < 12) return res.status(400).json({ error: "اسم الدخول مطلوب وكلمة المرور يجب أن تكون 12 حرفاً على الأقل" });
   try {
     const hash = await bcrypt.hash(password, 12);
     await pool.query(
-      "INSERT INTO app_users (username,password_hash,role,can_upload_results) VALUES ($1,$2,$3,$4)",
-      [username, hash, role, canUpload]
+      "INSERT INTO app_users (username,password_hash,role,gym_id,can_upload_results) VALUES ($1,$2,'staff',$3,$4)",
+      [username, hash, Number(req.user.gymId), canUpload]
     );
-    res.status(201).json({ username, role, canUploadResults: canUpload });
+    res.status(201).json({ username, role: "staff", gymId: req.user.gymId, canUploadResults: canUpload });
   } catch (e) {
-    if (e.code === "23505") return res.status(409).json({ error: "اسم المستخدم مستخدم مسبقاً" });
+    if (e.code === "23505") return res.status(409).json({ error: "اسم الدخول مستخدم مسبقاً" });
     throw e;
   }
-});
+}));
 
 app.use((err, _req, res, _next) => {
   console.error(err);

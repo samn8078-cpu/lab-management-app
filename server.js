@@ -166,6 +166,52 @@ app.post("/api/auth/login", loginLimiter, asyncRoute(async (req, res) => {
   }});
 }));
 
+// Public self-registration. New gym accounts stay pending until reviewed.
+app.post("/api/registration/gym", loginLimiter, asyncRoute(async (req, res) => {
+  const gymName = String(req.body.gymName || "").trim();
+  const ownerName = String(req.body.ownerName || "").trim();
+  const phone = String(req.body.phone || "").replace(/\\s+/g, "");
+  const username = String(req.body.username || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  if (!gymName || !phone || !username || password.length < 12) return res.status(400).json({ error: "اسم الجيم ورقم الهاتف واسم المستخدم وكلمة مرور من 12 حرفاً مطلوبة" });
+  if (!/^\\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: "رقم الهاتف غير صحيح" });
+  const duplicate = await pool.query("SELECT 1 FROM app_users WHERE LOWER(username)=LOWER($1) OR phone=$2 UNION ALL SELECT 1 FROM gym_registration_requests WHERE status='pending' AND (LOWER(username)=LOWER($1) OR phone=$2) LIMIT 1", [username, phone]);
+  if (duplicate.rowCount) return res.status(409).json({ error: "اسم المستخدم أو رقم الهاتف مستخدم أو لديه طلب قيد المراجعة" });
+  const passwordHash = await bcrypt.hash(password, 12);
+  await pool.query("INSERT INTO gym_registration_requests (gym_name,owner_name,phone,username,password_hash) VALUES ($1,$2,$3,$4,$5)", [gymName, ownerName, phone, username, passwordHash]);
+  res.status(201).json({ message: "تم إرسال طلب التسجيل، وسيتم تفعيل الحساب بعد موافقة الإدارة" });
+}));
+
+app.get("/api/registration/gym", auth, superAdminOnly, asyncRoute(async (_req, res) => {
+  const result = await pool.query("SELECT id,gym_name,owner_name,phone,username,status,created_at FROM gym_registration_requests ORDER BY created_at DESC");
+  res.json(result.rows);
+}));
+
+app.post("/api/registration/gym/:id/approve", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const found = await client.query("SELECT * FROM gym_registration_requests WHERE id=$1 AND status='pending' FOR UPDATE", [req.params.id]);
+    if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "الطلب غير موجود أو تمت مراجعته" }); }
+    const request = found.rows[0];
+    const gymResult = await client.query("INSERT INTO gyms (name) VALUES ($1) RETURNING id,name,created_at,active", [request.gym_name]);
+    const gym = gymResult.rows[0];
+    await client.query("INSERT INTO app_users (username,phone,password_hash,role,gym_id) VALUES ($1,$2,$3,'gym_admin',$4)", [request.username, request.phone, request.password_hash, gym.id]);
+    await client.query("UPDATE gym_registration_requests SET status='approved',reviewed_at=NOW(),reviewed_by=$1 WHERE id=$2", [Number(req.user.sub), request.id]);
+    await client.query("COMMIT");
+    res.json({ message: "تمت الموافقة وتفعيل حساب الجيم", gym: { ...gym, id: String(gym.id) } });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    if (error.code === "23505") return res.status(409).json({ error: "اسم المستخدم أو رقم الهاتف مرتبط بحساب آخر" });
+    throw error;
+  } finally { client.release(); }
+}));
+
+app.post("/api/registration/gym/:id/reject", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const result = await pool.query("UPDATE gym_registration_requests SET status='rejected',reviewed_at=NOW(),reviewed_by=$1 WHERE id=$2 AND status='pending' RETURNING id,status", [Number(req.user.sub), req.params.id]);
+  if (!result.rowCount) return res.status(404).json({ error: "الطلب غير موجود أو تمت مراجعته" });
+  res.json({ message: "تم رفض الطلب", request: result.rows[0] });
+}));
 // Super Admin can create additional central administrators.
 app.post("/api/admins", auth, superAdminOnly, asyncRoute(async (req, res) => {
   const username = String(req.body.username || "").trim().toLowerCase();

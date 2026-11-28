@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>نظام إدارة المختبر</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#eef2f7;background:#101827}*{box-sizing:border-box}body{margin:0;background:#101827}header{padding:22px 18px;background:#172337;border-bottom:1px solid #30415b}h1{font-size:22px;margin:0 0 7px}header p{margin:0;color:#aebbd0;font-size:13px}.wrap{max-width:760px;margin:auto;padding:18px}.panel{background:#19263a;border:1px solid #30415b;border-radius:16px;padding:16px;margin:14px 0}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}label{display:block;color:#c7d2e3;font-size:13px;margin:10px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #42536c;background:#101a2a;color:#fff;width:100%}button{background:#2868cf;border:0;font-weight:bold;cursor:pointer;margin-top:10px}.muted{color:#aebbd0;font-size:13px}.item{padding:12px;border:1px solid #35465f;border-radius:12px;margin:9px 0}.price{color:#91c5ff}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{width:auto;flex:1}.hidden{display:none}.tag{font-size:12px;color:#9db7d8}.empty{color:#aebbd0;text-align:center;padding:18px}
+</style>
+</head>
+<body>
+<header><h1>نظام إدارة المختبر</h1><p>إدارة المشتركين والتحاليل والسجلات اليومية</p></header>
+<main class="wrap">
+<section class="panel" id="login">
+<h2>تسجيل الدخول</h2><p class="muted">واجهة تجريبية أولية — تسجيل الدخول الفعلي والصلاحيات تحتاج ربطاً آمناً بالخادم.</p>
+<div class="row"><div><label>اسم المستخدم</label><input id="user" placeholder="اسم المستخدم"></div><div><label>كلمة المرور</label><input id="pass" type="password" placeholder="كلمة المرور"></div></div>
+<button onclick="enter()">دخول تجريبي</button>
+</section>
+<section id="app" class="hidden">
+<div class="panel"><h2 id="welcome">أهلاً</h2><div class="nav"><button onclick="show('new')">إضافة مشترك</button><button onclick="show('today')">قائمة اليوم</button><button onclick="show('history')">السجل اليومي</button></div></div>
+<section class="panel" id="new"><h2>إضافة مشترك</h2>
+<label>اسم المشترك</label><input id="name" placeholder="الاسم الكامل">
+<label>رقم الهاتف</label><input id="phone" placeholder="رقم الهاتف">
+<label>التحاليل المطلوبة (اكتبي التحاليل مفصولة بفاصلة)</label><input id="tests" placeholder="CBC, TSH, Vitamin D">
+<label>السعر الكلي</label><input id="total" type="number" min="0" placeholder="0">
+<button onclick="addSub()">حفظ المشترك</button></section>
+<section class="panel hidden" id="today"><h2>قائمة اليوم</h2><div id="todayList" class="empty">لا توجد سجلات لهذا اليوم</div></section>
+<section class="panel hidden" id="history"><h2>السجل اليومي</h2><div id="historyList" class="empty">لا توجد قوائم سابقة</div></section>
+</section>
+<p class="muted">نسخة واجهة أولية للاختبار فقط. البيانات حالياً محفوظة على هذا المتصفح ولا تتزامن بين الأجهزة، ورفع ملفات PDF والصلاحيات الحقيقية ستُضاف بعد إعداد قاعدة البيانات والتخزين الآمن.</p>
+</main>
+<script>
+const KEY='labDemoRecordsV1';
+function read(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function write(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(e){alert('تعذر حفظ البيانات على هذا المتصفح');return false}}
+function enter(){const u=document.getElementById('user').value.trim();if(!u){alert('اكتبي اسم المستخدم');return}document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent='أهلاً '+u;render()}
+function show(id){['new','today','history'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));if(id!=='new')render()}
+function dayKey(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
+function addSub(){const name=document.getElementById('name').value.trim();if(!name){alert('اكتبي اسم المشترك');return}const records=read();const now=new Date();records.push({id:'LAB-'+Date.now(),name,phone:document.getElementById('phone').value.trim(),tests:document.getElementById('tests').value.split(',').map(x=>x.trim()).filter(Boolean),total:Number(document.getElementById('total').value||0),created:now.toISOString(),day:dayKey(now)});if(write(records)){['name','phone','tests','total'].forEach(x=>document.getElementById(x).value='');alert('تمت إضافة المشترك للقائمة اليومية');render();show('today')}}
+function render(){const records=read(),today=dayKey(new Date());const todays=records.filter(x=>x.day===today);document.getElementById('todayList').innerHTML=todays.length?todays.map(card).join(''):'<div class="empty">لا توجد سجلات لهذا اليوم</div>';const days=[...new Set(records.map(x=>x.day))].sort().reverse();document.getElementById('historyList').innerHTML=days.length?days.map(d=>'<div class="item"><b>'+d+'</b><div class="muted">'+records.filter(x=>x.day===d).length+' مشترك</div>'+records.filter(x=>x.day===d).map(card).join('')+'</div>').join(''):'<div class="empty">لا توجد قوائم سابقة</div>'}
+function card(x){return '<div class="item"><b>'+esc(x.name)+'</b><div class="tag">'+esc(x.id)+' · '+new Date(x.created).toLocaleString('ar-IQ')+'</div><div class="muted">'+esc(x.phone||'لا يوجد هاتف')+'</div><div>'+x.tests.map(esc).join('، ')+'</div><div class="price">المجموع: '+x.total.toLocaleString('en-US')+'</div></div>'}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body></html>

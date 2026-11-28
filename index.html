@@ -7,6 +7,7 @@
 <title>نظام إدارة المختبر</title>
 <style>
 :root{font-family:Tahoma,Arial,sans-serif;color:#eef2f7;background:#101827}*{box-sizing:border-box}body{margin:0;background:#101827}header{padding:22px 18px;background:#172337;border-bottom:1px solid #30415b}h1{font-size:22px;margin:0 0 7px}header p{margin:0;color:#aebbd0;font-size:13px}.wrap{max-width:760px;margin:auto;padding:18px}.panel{background:#19263a;border:1px solid #30415b;border-radius:16px;padding:16px;margin:14px 0}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}label{display:block;color:#c7d2e3;font-size:13px;margin:10px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #42536c;background:#101a2a;color:#fff;width:100%}button{background:#2868cf;border:0;font-weight:bold;cursor:pointer;margin-top:10px}.muted{color:#aebbd0;font-size:13px}.item{padding:12px;border:1px solid #35465f;border-radius:12px;margin:9px 0}.price{color:#91c5ff}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{width:auto;flex:1}.hidden{display:none}.tag{font-size:12px;color:#9db7d8}.empty{color:#aebbd0;text-align:center;padding:18px}
+.test-picker{position:relative}.test-toggle{text-align:right;display:flex;justify-content:space-between;align-items:center;background:#101a2a;border:1px solid #42536c}.test-options{background:#101a2a;border:1px solid #42536c;border-radius:12px;padding:8px;margin-top:7px;max-height:250px;overflow:auto}.test-options label{display:flex;align-items:center;gap:10px;padding:8px;margin:0;border-bottom:1px solid #26364d}.test-options input{width:18px;height:18px;accent-color:#2868cf}.selected-tests{color:#aebbd0;font-size:13px;padding:9px 2px}
 </style>
 </head>
 <body>
@@ -22,7 +23,21 @@
 <section class="panel" id="new"><h2>إضافة مشترك</h2>
 <label>اسم المشترك</label><input id="name" placeholder="الاسم الكامل">
 <label>رقم الهاتف</label><input id="phone" placeholder="رقم الهاتف">
-<label>التحاليل المطلوبة (اكتبي التحاليل مفصولة بفاصلة)</label><input id="tests" placeholder="CBC, TSH, Vitamin D">
+<label>التحاليل المطلوبة</label>
+<div class="test-picker">
+  <button type="button" class="test-toggle" onclick="toggleTests()" aria-expanded="false">اختاري التحاليل <span id="testArrow">▼</span></button>
+  <div id="testOptions" class="test-options hidden">
+    <label><input type="checkbox" value="CBC" onchange="updateTests()"> CBC — صورة دم كاملة</label>
+    <label><input type="checkbox" value="TSH" onchange="updateTests()"> TSH — الغدة الدرقية</label>
+    <label><input type="checkbox" value="Vitamin D" onchange="updateTests()"> Vitamin D — فيتامين د</label>
+    <label><input type="checkbox" value="Vitamin B12" onchange="updateTests()"> Vitamin B12 — فيتامين ب12</label>
+    <label><input type="checkbox" value="Blood Sugar" onchange="updateTests()"> Blood Sugar — سكر الدم</label>
+    <label><input type="checkbox" value="HbA1c" onchange="updateTests()"> HbA1c — السكر التراكمي</label>
+    <label><input type="checkbox" value="Lipid Profile" onchange="updateTests()"> Lipid Profile — دهون الدم</label>
+    <label><input type="checkbox" value="Ferritin" onchange="updateTests()"> Ferritin — مخزون الحديد</label>
+  </div>
+  <div id="selectedTests" class="selected-tests">لم يتم اختيار تحاليل بعد</div>
+</div>
 <label>السعر الكلي</label><input id="total" type="number" min="0" placeholder="0">
 <button onclick="addSub()">حفظ المشترك</button></section>
 <section class="panel hidden" id="today"><h2>قائمة اليوم</h2><div id="todayList" class="empty">لا توجد سجلات لهذا اليوم</div></section>
@@ -36,8 +51,12 @@ function read(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){
 function write(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(e){alert('تعذر حفظ البيانات على هذا المتصفح');return false}}
 function enter(){const u=document.getElementById('user').value.trim();if(!u){alert('اكتبي اسم المستخدم');return}document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent='أهلاً '+u;render()}
 function show(id){['new','today','history'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));if(id!=='new')render()}
+function toggleTests(){const box=document.getElementById('testOptions');box.classList.toggle('hidden');document.querySelector('.test-toggle').setAttribute('aria-expanded',String(!box.classList.contains('hidden')));document.getElementById('testArrow').textContent=box.classList.contains('hidden')?'▼':'▲'}
+function updateTests(){const chosen=[...document.querySelectorAll('#testOptions input:checked')].map(x=>x.value);document.getElementById('selectedTests').textContent=chosen.length?chosen.join('، '):'لم يتم اختيار تحاليل بعد'}
+function selectedTestValues(){return [...document.querySelectorAll('#testOptions input:checked')].map(x=>x.value)}
+function clearTests(){document.querySelectorAll('#testOptions input').forEach(x=>x.checked=false);updateTests();document.getElementById('testOptions').classList.add('hidden');document.querySelector('.test-toggle').setAttribute('aria-expanded','false');document.getElementById('testArrow').textContent='▼'}
 function dayKey(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-function addSub(){const name=document.getElementById('name').value.trim();if(!name){alert('اكتبي اسم المشترك');return}const records=read();const now=new Date();records.push({id:'LAB-'+Date.now(),name,phone:document.getElementById('phone').value.trim(),tests:document.getElementById('tests').value.split(',').map(x=>x.trim()).filter(Boolean),total:Number(document.getElementById('total').value||0),created:now.toISOString(),day:dayKey(now)});if(write(records)){['name','phone','tests','total'].forEach(x=>document.getElementById(x).value='');alert('تمت إضافة المشترك للقائمة اليومية');render();show('today')}}
+function addSub(){const name=document.getElementById('name').value.trim();if(!name){alert('اكتبي اسم المشترك');return}const records=read();const now=new Date();records.push({id:'LAB-'+Date.now(),name,phone:document.getElementById('phone').value.trim(),tests:selectedTestValues(),total:Number(document.getElementById('total').value||0),created:now.toISOString(),day:dayKey(now)});if(write(records)){['name','phone','total'].forEach(x=>document.getElementById(x).value='');clearTests();alert('تمت إضافة المشترك للقائمة اليومية');render();show('today')}}
 function render(){const records=read(),today=dayKey(new Date());const todays=records.filter(x=>x.day===today);document.getElementById('todayList').innerHTML=todays.length?todays.map(card).join(''):'<div class="empty">لا توجد سجلات لهذا اليوم</div>';const days=[...new Set(records.map(x=>x.day))].sort().reverse();document.getElementById('historyList').innerHTML=days.length?days.map(d=>'<div class="item"><b>'+d+'</b><div class="muted">'+records.filter(x=>x.day===d).length+' مشترك</div>'+records.filter(x=>x.day===d).map(card).join('')+'</div>').join(''):'<div class="empty">لا توجد قوائم سابقة</div>'}
 function card(x){return '<div class="item"><b>'+esc(x.name)+'</b><div class="tag">'+esc(x.id)+' · '+new Date(x.created).toLocaleString('ar-IQ')+'</div><div class="muted">'+esc(x.phone||'لا يوجد هاتف')+'</div><div>'+x.tests.map(esc).join('، ')+'</div><div class="price">المجموع: '+x.total.toLocaleString('en-US')+'</div></div>'}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}

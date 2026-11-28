@@ -1,74 +1,63 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>نظام إدارة المختبر</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>GYM MANAGEMENT</title>
 <style>
-:root{font-family:Tahoma,Arial,sans-serif;color:#eef2f7;background:#101827}*{box-sizing:border-box}body{margin:0;background:#101827}header{padding:22px 18px;background:#172337;border-bottom:1px solid #30415b}h1{font-size:22px;margin:0 0 7px}header p{margin:0;color:#aebbd0;font-size:13px}.wrap{max-width:760px;margin:auto;padding:18px}.panel{background:#19263a;border:1px solid #30415b;border-radius:16px;padding:16px;margin:14px 0}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}label{display:block;color:#c7d2e3;font-size:13px;margin:10px 0 6px}input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #42536c;background:#101a2a;color:#fff;width:100%}button{background:#2868cf;border:0;font-weight:bold;cursor:pointer;margin-top:10px}.muted{color:#aebbd0;font-size:13px}.item{padding:12px;border:1px solid #35465f;border-radius:12px;margin:9px 0}.price{color:#91c5ff}.nav{display:flex;gap:8px;flex-wrap:wrap}.nav button{width:auto;flex:1}.hidden{display:none}.tag{font-size:12px;color:#9db7d8}.empty{color:#aebbd0;text-align:center;padding:18px}
-.test-picker{position:relative}.test-toggle{text-align:right;display:flex;justify-content:space-between;align-items:center;background:#101a2a;border:1px solid #42536c}.test-options{background:#101a2a;border:1px solid #42536c;border-radius:12px;padding:8px;margin-top:7px;max-height:250px;overflow:auto}.test-options label{display:flex;align-items:center;gap:10px;padding:8px;margin:0;border-bottom:1px solid #26364d}.test-options input{width:18px;height:18px;accent-color:#2868cf}.selected-tests{color:#aebbd0;font-size:13px;padding:9px 2px}
-.table-wrap{width:100%;overflow-x:auto;border:1px solid #35465f;border-radius:12px;margin-top:12px}
-.records{width:100%;border-collapse:collapse;min-width:560px;text-align:right;font-size:13px}
-.records th,.records td{padding:12px 10px;border-bottom:1px solid #35465f;vertical-align:top}
-.records thead th{background:#223552;color:#eef2f7;white-space:nowrap}
-.records tbody tr:nth-child(even){background:#17243a}
-.records tfoot th{background:#223552;color:#eef2f7;font-size:15px}
-.sub-list{display:flex;flex-direction:column;border-top:1px solid #35465f;margin-top:12px}.sub-row{display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:10px;align-items:center;padding:15px 8px;border-bottom:1px solid #35465f}.sub-row:nth-child(even){background:#17243a}.sub-open{width:auto;background:transparent;padding:0;margin:0;color:#eef2f7;text-align:right}.sub-tests-count{font-size:13px;color:#c7d2e3}.sub-price{color:#91c5ff;font-weight:bold;white-space:nowrap}.test-chip{display:inline-block;background:#263a59;border:1px solid #42536c;border-radius:20px;padding:7px 10px;margin:4px}.history-month{border:1px solid #35465f;border-radius:13px;margin:12px 0;overflow:hidden;background:#17243a}.history-month>summary{list-style:none;cursor:pointer;padding:15px;display:flex;justify-content:space-between;align-items:center;font-weight:bold;background:#223552}.history-month>summary::-webkit-details-marker{display:none}.history-month>summary:after{content:'＋';color:#91c5ff}.history-month[open]>summary:after{content:'−'}.history-month-body{padding:10px}.history-day{border:1px solid #35465f;border-radius:10px;margin:9px 0;overflow:hidden}.history-day>summary{list-style:none;cursor:pointer;padding:12px;display:flex;justify-content:space-between;gap:8px;background:#1c2b43}.history-day>summary::-webkit-details-marker{display:none}.history-day-body{padding:8px}.results-box{margin-top:18px;padding:14px;border:1px solid #42536c;border-radius:12px;background:#142137}.results-box h3{margin:0 0 8px}.results-note{color:#aebbd0;font-size:13px;line-height:1.7}.results-box input{margin-top:10px;opacity:.55;cursor:not-allowed}@media(max-width:560px){.sub-row{grid-template-columns:1.2fr .8fr auto;gap:6px;font-size:13px}}
-@media(max-width:600px){.records{font-size:12px}.records th,.records td{padding:10px 8px}}
-</style>
-</head>
+:root{font-family:Tahoma,Arial,sans-serif;color:#edf3fb;background:#0d1523}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#1d3450 0,transparent 36%),#0d1523;min-height:100vh}header{padding:24px 18px;border-bottom:1px solid #293b53;background:#111d2d}header h1{margin:0;font-size:23px;letter-spacing:2px}header p{color:#9fb0c5;margin:7px 0 0;font-size:13px}.wrap{max-width:680px;margin:28px auto;padding:0 16px}.panel{background:#152338;border:1px solid #2c405a;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 14px 38px #0003}.hidden{display:none!important}h2{font-size:19px;margin:0 0 8px}h3{font-size:16px}.muted{color:#a7b7ca;font-size:13px;line-height:1.8}label{display:block;color:#c5d2e2;font-size:13px;margin:13px 0 6px}input{width:100%;padding:13px;border:1px solid #40546f;border-radius:11px;background:#0d1929;color:#fff;font:inherit;outline:none}input:focus{border-color:#65a9ff}button{font:inherit;border:0;border-radius:11px;padding:13px 16px;background:#3279d6;color:white;font-weight:bold;cursor:pointer;width:100%;margin-top:12px}button.secondary{background:#263b56}button.danger{background:#9e3e4c}.switch{display:flex;gap:8px}.switch button{flex:1}.brand{text-align:center;padding:8px 0 16px}.brand .mark{font-size:34px;font-weight:900;letter-spacing:4px;color:#8fc4ff}.brand p{margin:3px;color:#9fb0c5;font-size:12px}.notice{padding:12px;border-radius:11px;background:#20344c;color:#c7d9ed;font-size:13px;margin-top:12px}.item{padding:14px;border:1px solid #344a66;border-radius:13px;margin:10px 0;background:#122036}.item strong{display:block;margin-bottom:5px}.actions{display:flex;gap:8px}.actions button{flex:1}.status{color:#f3ca78;font-size:12px}.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}.topline button{width:auto;margin:0}.empty{text-align:center;color:#a7b7ca;padding:25px}.small{font-size:12px;color:#9fb0c5}
+</style></head>
 <body>
-<header><h1>نظام إدارة المختبر</h1><p>إدارة المشتركين والتحاليل والسجلات اليومية</p></header>
+<header><h1>GYM MANAGEMENT</h1><p>منصة إدارة الجيمات والحسابات</p></header>
 <main class="wrap">
-<section class="panel" id="login">
-<h2>تسجيل الدخول</h2><p class="muted">واجهة تجريبية أولية — تسجيل الدخول الفعلي والصلاحيات تحتاج ربطاً آمناً بالخادم.</p>
-<div class="row"><div><label>اسم المستخدم</label><input id="user" placeholder="اسم المستخدم"></div><div><label>كلمة المرور</label><input id="pass" type="password" placeholder="كلمة المرور"></div></div>
-<button onclick="enter()">دخول تجريبي</button>
-</section>
-<section id="app" class="hidden">
-<div class="panel"><h2 id="welcome">أهلاً</h2><div class="nav"><button onclick="show('new')">إضافة مشترك</button><button onclick="show('today')">قائمة اليوم</button><button onclick="show('history')">السجل</button></div></div>
-<section class="panel hidden" id="new"><h2>إضافة مشترك</h2>
-<label>اسم المشترك</label><input id="name" placeholder="الاسم الكامل">
-<label>رقم الهاتف</label><input id="phone" placeholder="رقم الهاتف">
-<label>التحاليل المطلوبة</label>
-<div class="test-picker">
-  <button type="button" class="test-toggle" onclick="toggleTests()" aria-expanded="false">اختاري التحاليل <span id="testArrow">▼</span></button>
-  <div id="testOptions" class="test-options hidden">
-    <label><input type="checkbox" value="CBC" onchange="updateTests()"> CBC — صورة دم كاملة</label>
-    <label><input type="checkbox" value="TSH" onchange="updateTests()"> TSH — الغدة الدرقية</label>
-    <label><input type="checkbox" value="Vitamin D" onchange="updateTests()"> Vitamin D — فيتامين د</label>
-    <label><input type="checkbox" value="Vitamin B12" onchange="updateTests()"> Vitamin B12 — فيتامين ب12</label>
-    <label><input type="checkbox" value="Blood Sugar" onchange="updateTests()"> Blood Sugar — سكر الدم</label>
-    <label><input type="checkbox" value="HbA1c" onchange="updateTests()"> HbA1c — السكر التراكمي</label>
-    <label><input type="checkbox" value="Lipid Profile" onchange="updateTests()"> Lipid Profile — دهون الدم</label>
-    <label><input type="checkbox" value="Ferritin" onchange="updateTests()"> Ferritin — مخزون الحديد</label>
-  </div>
-  <div id="selectedTests" class="selected-tests">لم يتم اختيار تحاليل بعد</div>
+<section id="authView" class="panel">
+<div class="brand"><div class="mark">GYM</div><p>إدارة ذكية · حساب واحد · كل أجهزتك</p></div>
+<div class="switch"><button class="secondary" id="loginTab" onclick="setMode('login')">تسجيل الدخول</button><button class="secondary" id="registerTab" onclick="setMode('register')">إنشاء حساب جيم</button></div>
+<div id="loginForm">
+<h2>أهلاً بعودتك</h2><p class="muted">سجّل الدخول باسم المستخدم أو رقم الهاتف وكلمة المرور.</p>
+<label>اسم المستخدم أو رقم الهاتف</label><input id="loginId" autocomplete="username" placeholder="اسم المستخدم / 07xxxxxxxxx">
+<label>كلمة المرور</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+<button onclick="login()">دخول</button>
 </div>
-<label>السعر الكلي</label><input id="total" type="number" min="0" placeholder="0">
-<button onclick="addSub()">حفظ المشترك</button></section>
-<section class="panel hidden" id="today"><h2>قائمة اليوم</h2><div id="todayList" class="empty">لا توجد سجلات لهذا اليوم</div></section><section class="panel hidden" id="detail"><button onclick="show(&quot;today&quot;)">رجوع للقائمة</button><h2>ملف المشترك</h2><div id="detailContent"></div></section>
-<section class="panel hidden" id="history"><h2>السجل اليومي</h2><div id="historyList" class="empty">لا توجد قوائم سابقة</div></section>
+<div id="registerForm" class="hidden">
+<h2>طلب إنشاء حساب جيم</h2><p class="muted">املأ المعلومات، وسيتم إرسال طلبك إلى الإدارة للمراجعة. لن يتفعّل الحساب قبل الموافقة.</p>
+<label>اسم الجيم</label><input id="gymName" placeholder="اسم الجيم">
+<label>اسم المسؤول</label><input id="ownerName" placeholder="اسم صاحب الجيم">
+<label>رقم الهاتف</label><input id="regPhone" type="tel" autocomplete="tel" placeholder="07xxxxxxxxx">
+<label>اسم المستخدم</label><input id="regUsername" autocomplete="username" placeholder="اختر اسم مستخدم">
+<label>كلمة المرور (12 حرفاً على الأقل)</label><input id="regPassword" type="password" autocomplete="new-password" placeholder="أنشئ كلمة مرور قوية">
+<button onclick="registerGym()">إرسال طلب التسجيل</button>
+<div class="notice">بعد إرسال الطلب، انتظر موافقة الإدارة. يمكنك بعدها تسجيل الدخول برقم الهاتف أو اسم المستخدم.</div>
+</div><div id="authMsg" class="notice hidden" role="status"></div>
 </section>
-<p class="muted">نسخة واجهة أولية للاختبار فقط. البيانات حالياً محفوظة على هذا المتصفح ولا تتزامن بين الأجهزة، ورفع ملفات PDF والصلاحيات الحقيقية ستُضاف بعد إعداد قاعدة البيانات والتخزين الآمن.</p>
+<section id="adminView" class="hidden">
+<div class="panel">
+<div class="topline"><div><h2>لوحة الإدارة الرئيسية</h2><div class="muted">طلبات تسجيل الجيمات</div></div><button class="secondary" onclick="logout()">خروج</button></div>
+<div id="requestList" class="empty">جارٍ تحميل الطلبات...</div>
+</div>
+</section>
+<section id="gymView" class="hidden">
+<div class="panel">
+<div class="topline"><div><h2 id="gymWelcome">حساب الجيم</h2><div class="muted">تم تسجيل الدخول بنجاح</div></div><button class="secondary" onclick="logout()">خروج</button></div>
+<div class="notice">الحساب مرتبط بقاعدة البيانات السحابية. واجهات إدارة المشتركين والاشتراكات والموظفين تُستكمل حسب تفاصيل نظام الجيم المتفق عليها.</div>
+</div>
+</section>
 </main>
 <script>
-const KEY='labDemoRecordsV1';
-function read(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
-function write(v){try{localStorage.setItem(KEY,JSON.stringify(v));return true}catch(e){alert('تعذر حفظ البيانات على هذا المتصفح');return false}}
-function enter(){const u=document.getElementById('user').value.trim();if(!u){alert('اكتبي اسم المستخدم');return}document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('welcome').textContent='أهلاً '+u;render()}
-function show(id){['new','today','history','detail'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));if(id!=='new')render()}
-function toggleTests(){const box=document.getElementById('testOptions');box.classList.toggle('hidden');document.querySelector('.test-toggle').setAttribute('aria-expanded',String(!box.classList.contains('hidden')));document.getElementById('testArrow').textContent=box.classList.contains('hidden')?'▼':'▲'}
-function updateTests(){const chosen=[...document.querySelectorAll('#testOptions input:checked')].map(x=>x.value);document.getElementById('selectedTests').textContent=chosen.length?chosen.join('، '):'لم يتم اختيار تحاليل بعد'}
-function selectedTestValues(){return [...document.querySelectorAll('#testOptions input:checked')].map(x=>x.value)}
-function clearTests(){document.querySelectorAll('#testOptions input').forEach(x=>x.checked=false);updateTests();document.getElementById('testOptions').classList.add('hidden');document.querySelector('.test-toggle').setAttribute('aria-expanded','false');document.getElementById('testArrow').textContent='▼'}
-function dayKey(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-function addSub(){const name=document.getElementById('name').value.trim();if(!name){alert('اكتبي اسم المشترك');return}const records=read();const now=new Date();records.push({id:'LAB-'+Date.now(),name,phone:document.getElementById('phone').value.trim(),tests:selectedTestValues(),total:Number(document.getElementById('total').value||0),created:now.toISOString(),day:dayKey(now)});if(write(records)){['name','phone','total'].forEach(x=>document.getElementById(x).value='');clearTests();alert('تمت إضافة المشترك للقائمة اليومية');render();show('today')}}
-function money(n){return Number(n||0).toLocaleString('en-US')}
-function makeTable(rows){if(!rows.length)return '<div class="empty">لا توجد سجلات لهذا اليوم</div>';const sum=rows.reduce((a,x)=>a+Number(x.total||0),0);return '<div class="sub-list">'+rows.map((x,i)=>'<div class="sub-row"><div><b>'+(i+1)+'. <button class="sub-open" data-id="'+encodeURIComponent(x.id)+'" onclick="openDetail(this)">'+esc(x.name)+'</button></b><div class="tag">'+esc(x.id)+'</div><div class="muted">'+esc(x.phone||'—')+'</div></div><div class="sub-tests-count">عدد التحاليل: '+((x.tests||[]).length)+'</div><div class="sub-price">'+money(x.total)+'</div></div>').join('')+'</div><div class="item" style="display:flex;justify-content:space-between"><b>المجموع الكلي</b><b class="price">'+money(sum)+'</b></div>'}
-function openDetail(btn){const id=decodeURIComponent(btn.dataset.id);const x=read().find(r=>r.id===id);if(!x)return;document.getElementById('detailContent').innerHTML='<p>اسم المشترك: <b>'+esc(x.name)+'</b></p><p>رقم المشترك: '+esc(x.id)+'</p><p>رقم الهاتف: '+esc(x.phone||'—')+'</p><p>تاريخ التسجيل: '+new Date(x.created).toLocaleString('ar-IQ')+'</p><p>التحاليل المطلوبة ('+((x.tests||[]).length)+'):</p><div>'+((x.tests||[]).map(t=>'<span class="test-chip">'+esc(t)+'</span>').join(''))+'</div><p class="price">المبلغ: '+money(x.total)+'</p><div class="results-box"><h3>نتائج التحاليل</h3><p class="results-note">قسم مخصص لرفع ملفات النتائج بصيغة PDF. سيكون الرفع للمدير فقط، مع إمكانية إضافة عدة ملفات وحفظ تاريخ كل رفع. سيُفعّل بعد ربط تسجيل الدخول والصلاحيات والتخزين السحابي الآمن.</p><label>رفع ملفات PDF — للمدير فقط</label><input type="file" accept="application/pdf" multiple disabled><p class="tag">الرفع غير مفعّل في النسخة التجريبية حالياً</p></div>';['new','today','history','detail'].forEach(s=>document.getElementById(s).classList.add('hidden'));document.getElementById('detail').classList.remove('hidden')}
-function render(){const records=read(),today=dayKey(new Date());const todays=records.filter(x=>x.day===today);document.getElementById('todayList').innerHTML=makeTable(todays);const days=[...new Set(records.map(x=>x.day))].sort().reverse();const months=[...new Set(days.map(d=>d.slice(0,7)))].sort().reverse();document.getElementById('historyList').innerHTML=months.length?months.map(m=>{const mdays=days.filter(d=>d.startsWith(m));const monthRows=records.filter(x=>x.day.startsWith(m));const parts=m.split('-');const label=new Date(Number(parts[0]),Number(parts[1])-1,1).toLocaleDateString('ar-IQ',{month:'long',year:'numeric'});return '<details class="history-month"><summary><span>'+esc(label)+'</span><span class="muted">'+mdays.length+' يوم · '+monthRows.length+' مشترك</span></summary><div class="history-month-body">'+mdays.map(d=>{const rows=records.filter(x=>x.day===d);const dateLabel=new Date(d+'T12:00:00').toLocaleDateString('ar-IQ',{weekday:'long',day:'numeric',month:'long'});return '<details class="history-day"><summary><span>'+esc(dateLabel)+'</span><span class="muted">'+rows.length+' مشترك</span></summary><div class="history-day-body">'+makeTable(rows)+'</div></details>'}).join('')+'</div></details>'}).join(''):'<div class="empty">لا توجد قوائم سابقة</div>'}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-</script>
-</body></html>
+const API='https://lab-management-api-2026.onrender.com/api';
+let token=sessionStorage.getItem('gymToken')||'';
+let currentUser=null;
+function el(id){return document.getElementById(id)}
+function msg(text){el('authMsg').textContent=text;el('authMsg').classList.remove('hidden')}
+function setMode(mode){el('loginForm').classList.toggle('hidden',mode!=='login');el('registerForm').classList.toggle('hidden',mode!=='register');el('authMsg').classList.add('hidden')}
+async function request(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const r=await fetch(API+path,{...options,headers});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||'تعذر إكمال الطلب');return data}
+async function login(){const username=el('loginId').value.trim(),password=el('loginPass').value;if(!username||!password)return msg('أدخل اسم المستخدم أو الهاتف وكلمة المرور');try{const data=await request('/auth/login',{method:'POST',body:JSON.stringify({username,password})});token=data.token;sessionStorage.setItem('gymToken',token);currentUser=data.user;showDashboard()}catch(e){msg(e.message)}}
+async function registerGym(){const payload={gymName:el('gymName').value.trim(),ownerName:el('ownerName').value.trim(),phone:el('regPhone').value.trim(),username:el('regUsername').value.trim(),password:el('regPassword').value};if(!payload.gymName||!payload.phone||!payload.username||!payload.password)return msg('يرجى إكمال الحقول المطلوبة');try{const data=await request('/registration/gym',{method:'POST',body:JSON.stringify(payload)});msg(data.message);['gymName','ownerName','regPhone','regUsername','regPassword'].forEach(id=>el(id).value='')}catch(e){msg(e.message)}}
+function hideViews(){['authView','adminView','gymView'].forEach(id=>el(id).classList.add('hidden'))}
+function showDashboard(){hideViews();if(currentUser?.role==='superadmin'){el('adminView').classList.remove('hidden');loadRequests()}else{el('gymView').classList.remove('hidden');el('gymWelcome').textContent=currentUser?.gymName||'حساب الجيم'}}
+async function loadRequests(){const box=el('requestList');box.textContent='جارٍ تحميل الطلبات...';try{const rows=await request('/registration/gym');const pending=rows.filter(x=>x.status==='pending');if(!pending.length){box.innerHTML='<div class="empty">لا توجد طلبات بانتظار الموافقة</div>';return}box.innerHTML=pending.map(x=>'<div class="item"><strong>'+esc(x.gym_name)+'</strong><div class="muted">المسؤول: '+esc(x.owner_name||'—')+'<br>الهاتف: '+esc(x.phone)+'<br>اسم المستخدم: '+esc(x.username)+'<br>تاريخ الطلب: '+new Date(x.created_at).toLocaleString('ar-IQ')+'</div><div class="actions"><button onclick="reviewRequest('+Number(x.id)+',\'approve\')">موافقة وتفعيل</button><button class="danger" onclick="reviewRequest('+Number(x.id)+',\'reject\')">رفض</button></div></div>').join('')}catch(e){box.textContent=e.message}}
+async function reviewRequest(id,action){if(!confirm(action==='approve'?'تأكيد الموافقة وتفعيل حساب الجيم؟':'تأكيد رفض الطلب؟'))return;try{const data=await request('/registration/gym/'+id+'/'+action,{method:'POST',body:'{}'});alert(data.message||'تم');loadRequests()}catch(e){alert(e.message)}}
+function logout(){token='';currentUser=null;sessionStorage.removeItem('gymToken');hideViews();el('authView').classList.remove('hidden');setMode('login')}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function restore(){if(!token)return;try{const p=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));currentUser={role:p.role,gymName:p.gymName};if(p.exp*1000>Date.now())showDashboard();else logout()}catch{logout()}}
+restore();
+</script></body></html>

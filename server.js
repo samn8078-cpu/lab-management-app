@@ -137,6 +137,33 @@ app.post("/api/auth/login", loginLimiter, asyncRoute(async (req, res) => {
   }});
 }));
 
+// Super Admin can create additional central administrators.
+app.post("/api/admins", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const username = String(req.body.username || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  if (!username || password.length < 12) {
+    return res.status(400).json({ error: "اسم الدخول مطلوب وكلمة المرور يجب أن تكون 12 حرفاً على الأقل" });
+  }
+  try {
+    const passwordHash = await bcrypt.hash(password, 12);
+    await pool.query(
+      "INSERT INTO app_users (username,password_hash,role,gym_id) VALUES ($1,$2,'superadmin',NULL)",
+      [username, passwordHash]
+    );
+    res.status(201).json({ username, role: "superadmin" });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "اسم الدخول مستخدم مسبقاً" });
+    throw error;
+  }
+}));
+
+app.get("/api/admins", auth, superAdminOnly, asyncRoute(async (_req, res) => {
+  const result = await pool.query(
+    "SELECT id, username, created_at FROM app_users WHERE role='superadmin' ORDER BY created_at ASC"
+  );
+  res.json(result.rows);
+}));
+
 // The central administrator creates each gym and its first responsible account together.
 app.post("/api/gyms", auth, superAdminOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();

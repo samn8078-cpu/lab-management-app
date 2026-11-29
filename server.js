@@ -558,7 +558,7 @@ app.get("/api/admin/lab-visits/daily", auth, superAdminOnly, asyncRoute(async(re
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"التاريخ غير صحيح"});
   const result=await pool.query(
    `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
-      g.id AS "gymId",g.gym_name AS "gymName",
+      g.id AS "gymId",g.name AS "gymName",
       COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
     JOIN gyms g ON g.id=s.gym_id

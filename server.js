@@ -552,6 +552,25 @@ app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
   });
 }));
 
+// Central admin daily lab lists across gyms, grouped for review.
+app.get("/api/admin/lab-visits/daily", auth, superAdminOnly, asyncRoute(async(req,res)=>{
+  const date=String(req.query.date||new Date().toISOString().slice(0,10)).trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"التاريخ غير صحيح"});
+  const result=await pool.query(
+   `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
+      g.id AS "gymId",g.gym_name AS "gymName",
+      COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
+    FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
+    JOIN gyms g ON g.id=s.gym_id
+    LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
+    WHERE v.visit_date=$1::date
+    GROUP BY v.id,s.id,g.id ORDER BY g.gym_name,v.created_at DESC`,[date]);
+  const rows=result.rows;
+  const gyms=[...new Map(rows.map(r=>[r.gymId,{id:r.gymId,name:r.gymName,visits:0,total:0}])).values()];
+  for(const row of rows){const gym=gyms.find(g=>g.id===row.gymId);gym.visits++;gym.total+=Number(row.total||0);}
+  res.json({date,rows,gyms,total:rows.reduce((sum,r)=>sum+Number(r.total||0),0),visitCount:rows.length,subscriberCount:new Set(rows.map(r=>r.subscriberId)).size,testCount:rows.reduce((sum,r)=>sum+(r.tests||[]).length,0)});
+}));
+
 app.get("/api/lab-visits/daily", auth, asyncRoute(async (req,res)=>{
   const date=String(req.query.date||"").trim();
   if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"التاريخ غير صحيح"});

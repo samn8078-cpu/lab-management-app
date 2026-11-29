@@ -56,7 +56,7 @@ select:focus{border-color:#b4f36a;outline:none;box-shadow:0 0 0 3px #b4f36a24}
 .section-panel{scroll-margin-top:16px}
 @media(max-width:520px){.menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.menu-card{min-height:106px;padding:13px}.menu-card .menu-icon{width:38px;height:38px}}
 
-</style></head>
+\n/* Multi-select lab test dropdown */\n.lab-picker-wrap{position:relative;margin:8px 0 14px}.lab-picker-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:right;margin:0;background:#111516;color:#f5f5f2;border:1px solid #485255;box-shadow:none}.lab-picker-arrow{font-size:21px;color:#b4f36a}.lab-picker-panel{margin-top:8px;padding:12px;border:1px solid #485255;border-radius:14px;background:#202729;max-height:320px;overflow:auto}.lab-test-option{display:flex;align-items:center;gap:11px;padding:11px 8px;border-bottom:1px solid #394346;color:#f5f5f2;font-size:14px}.lab-test-option:last-child{border-bottom:0}.lab-test-option input{width:19px;height:19px;flex:0 0 19px;accent-color:#b4f36a;margin:0}.lab-picker-panel button{margin-top:12px}\n</style></head>
 <body>
 <header><h1>GYM MANAGEMENT</h1><p>منصة إدارة الجيمات والحسابات</p></header>
 <main class="wrap">
@@ -105,7 +105,7 @@ select:focus{border-color:#b4f36a;outline:none;box-shadow:0 0 0 3px #b4f36a24}
 <button class="menu-card" onclick="goToSection('gymTestsSection')"><span class="menu-icon"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8M9 18h6"/></svg></span><strong>التحاليل</strong><small>تسجيل زيارة واختيار التحاليل</small></button>
 <button class="menu-card" onclick="goToSection('gymAccountsSection')"><span class="menu-icon"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 9h4M7 13h10M7 16h6M16 2v3M8 2v3"/></svg></span><strong>الحسابات</strong><small>إيرادات الجيم</small></button>
 </div></div>
-<div id="gymSubscribersSection" class="panel section-panel hidden"><div class="topline"><h2>المشتركون</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><p class="muted">قائمة المشتركين المسجلين وملفاتهم وسجل زياراتهم.</p><div id="gymSubscriberList" class="empty">جارٍ تحميل المشتركين...</div></div><div id="gymAccountsSection" class="panel section-panel hidden"><div class="topline"><h2>Accounts · إيرادات الجيم</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><label>من تاريخ</label><input id="gymFrom" type="date"><label>إلى تاريخ</label><input id="gymTo" type="date"><button onclick="loadRevenue(false)">عرض الإيرادات</button><div id="gymRevenue"></div></div><div id="gymTestsSection" class="panel section-panel hidden"><div class="topline"><h2>تسجيل زيارة تحاليل</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><p class="muted">مكتبة التحاليل وأسعارها من الإدارة المركزية. اختاري المشترك ثم أضيفي التحاليل المطلوبة.</p><label>ابحثي عن اسم المشترك</label><input id="labSubscriberName" list="existingLabSubscriberOptions" placeholder="اكتبي الاسم، وإذا موجود اختاريه" oninput="filterExistingLabSubscribers()" onchange="selectExistingLabSubscriberByName()"><datalist id="existingLabSubscriberOptions"></datalist><input id="existingLabSubscriber" type="hidden" value=""><label>رقم الهاتف</label><input id="labSubscriberPhone" placeholder="07xxxxxxxxx"><label>تاريخ الميلاد</label><input id="labSubscriberBirth" type="date"><label>تاريخ الزيارة</label><input id="labVisitDate" type="date"><div class="item"><strong>مكتبة التحاليل</strong><div class="muted">للعرض والاختيار فقط. إدارة المكتبة والأسعار من صلاحية الإدارة المركزية.</div></div><label>اختاري التحليل من القائمة</label><div class="switch"><select id="labTestPicker" style="flex:1"><option value="">اختاري التحليل</option></select><button type="button" style="width:auto;min-width:92px" onclick="addPickedLabTest()">إضافة</button></div><div id="gymLabTests" class="empty">جارٍ تحميل التحاليل...</div><div class="item"><div class="muted">المجموع الكلي</div><strong id="labTotal" style="font-size:26px;color:#b4f36a">0 د.ع</strong></div><button onclick="saveLabSubscriber()">حفظ زيارة التحاليل</button><button id="printLabVisitBtn" class="secondary hidden" onclick="printLabVisit()">طباعة الطلب / حفظ PDF</button><div id="gymTestMsg" class="notice hidden"></div><div class="item"><strong>إرسال القائمة اليومية للإدارة</strong><div class="muted">بعد حفظ وإكمال جميع زيارات اليوم، اضغطي لإرسال القائمة اليومية. راح تنحفظ بالسجل وتوصل للإدارة كإشعار هاتف.</div><button type="button" onclick="submitDailyLabList()">إرسال قائمة اليوم للإدارة</button><div id="dailySubmitMsg" class="notice hidden"></div></div></div>
+<div id="gymSubscribersSection" class="panel section-panel hidden"><div class="topline"><h2>المشتركون</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><p class="muted">قائمة المشتركين المسجلين وملفاتهم وسجل زياراتهم.</p><div id="gymSubscriberList" class="empty">جارٍ تحميل المشتركين...</div></div><div id="gymAccountsSection" class="panel section-panel hidden"><div class="topline"><h2>Accounts · إيرادات الجيم</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><label>من تاريخ</label><input id="gymFrom" type="date"><label>إلى تاريخ</label><input id="gymTo" type="date"><button onclick="loadRevenue(false)">عرض الإيرادات</button><div id="gymRevenue"></div></div><div id="gymTestsSection" class="panel section-panel hidden"><div class="topline"><h2>تسجيل زيارة تحاليل</h2><button class="secondary" onclick="showGymHome()">رجوع</button></div><p class="muted">مكتبة التحاليل وأسعارها من الإدارة المركزية. اختاري المشترك ثم أضيفي التحاليل المطلوبة.</p><label>ابحثي عن اسم المشترك</label><input id="labSubscriberName" list="existingLabSubscriberOptions" placeholder="اكتبي الاسم، وإذا موجود اختاريه" oninput="filterExistingLabSubscribers()" onchange="selectExistingLabSubscriberByName()"><datalist id="existingLabSubscriberOptions"></datalist><input id="existingLabSubscriber" type="hidden" value=""><label>رقم الهاتف</label><input id="labSubscriberPhone" placeholder="07xxxxxxxxx"><label>تاريخ الميلاد</label><input id="labSubscriberBirth" type="date"><label>تاريخ الزيارة</label><input id="labVisitDate" type="date"><div class="item"><strong>مكتبة التحاليل</strong><div class="muted">للعرض والاختيار فقط. إدارة المكتبة والأسعار من صلاحية الإدارة المركزية.</div></div><label>اختاري التحاليل من القائمة</label><div class="lab-picker-wrap"><button type="button" id="labTestPickerToggle" class="lab-picker-toggle secondary" onclick="toggleLabTestPicker()"><span>اختاري التحاليل</span><span class="lab-picker-arrow">⌄</span></button><div id="labTestPickerPanel" class="lab-picker-panel hidden"><div id="labTestPickerOptions"></div><button type="button" onclick="addPickedLabTests()">إضافة التحاليل المحددة</button></div></div><div id="gymLabTests" class="empty">جارٍ تحميل التحاليل...</div><div class="item"><div class="muted">المجموع الكلي</div><strong id="labTotal" style="font-size:26px;color:#b4f36a">0 د.ع</strong></div><button onclick="saveLabSubscriber()">حفظ زيارة التحاليل</button><button id="printLabVisitBtn" class="secondary hidden" onclick="printLabVisit()">طباعة الطلب / حفظ PDF</button><div id="gymTestMsg" class="notice hidden"></div><div class="item"><strong>إرسال القائمة اليومية للإدارة</strong><div class="muted">بعد حفظ وإكمال جميع زيارات اليوم، اضغطي لإرسال القائمة اليومية. راح تنحفظ بالسجل وتوصل للإدارة كإشعار هاتف.</div><button type="button" onclick="submitDailyLabList()">إرسال قائمة اليوم للإدارة</button><div id="dailySubmitMsg" class="notice hidden"></div></div></div>
 </div>
 </section>
 </main>
@@ -235,19 +235,27 @@ function selectExistingLabSubscriber(id){
 }
 async function loadGymLabTests(){
  setLabVisitToday();
- const picker=el('labTestPicker'),box=el('gymLabTests');box.innerHTML='<div class="empty">جارٍ تحميل قائمة التحاليل...</div>';
+ const box=el('gymLabTests');box.innerHTML='<div class="empty">جارٍ تحميل قائمة التحاليل...</div>';
  try{
   labTestsCache=await request('/lab-tests');selectedLabTests=[];
-  picker.innerHTML='<option value="">اختاري التحليل</option>'+labTestsCache.map(t=>'<option value="'+Number(t.id)+'">'+esc(t.name)+' — '+formatIQD(t.price)+'</option>').join('');
+  renderLabTestPickerOptions();
   renderSelectedLabTests();
   if(!labTestsCache.length)box.innerHTML='<div class="empty">قائمة التحاليل فارغة حالياً. الإدارة تضيف التحاليل والأسعار أولاً.</div>';
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
 }
-function addPickedLabTest(){
- const id=Number(el('labTestPicker').value),test=labTestsCache.find(t=>Number(t.id)===id);
- if(!test)return;
- if(selectedLabTests.some(t=>Number(t.id)===id))return showMsg('gymTestMsg','هذا التحليل مضاف مسبقاً');
- selectedLabTests.push(test);el('labTestPicker').value='';renderSelectedLabTests();
+function toggleLabTestPicker(){el('labTestPickerPanel').classList.toggle('hidden')}
+function renderLabTestPickerOptions(){
+ const box=el('labTestPickerOptions');if(!box)return;
+ const available=labTestsCache.filter(t=>!selectedLabTests.some(x=>Number(x.id)===Number(t.id)));
+ box.innerHTML=available.length?available.map(t=>'<label class="lab-test-option"><input type="checkbox" value="'+Number(t.id)+'"><span>'+esc(t.name)+'</span></label>').join(''):'<div class="muted">تمت إضافة كل التحاليل المتاحة.</div>';
+}
+function addPickedLabTests(){
+ const checks=[...el('labTestPickerOptions').querySelectorAll('input[type="checkbox"]:checked')];
+ const ids=checks.map(x=>Number(x.value));
+ if(!ids.length)return showMsg('gymTestMsg','حددي تحليل واحد على الأقل');
+ ids.forEach(id=>{const test=labTestsCache.find(t=>Number(t.id)===id);if(test&&!selectedLabTests.some(x=>Number(x.id)===id))selectedLabTests.push(test)});
+ el('labTestPickerPanel').classList.add('hidden');
+ renderLabTestPickerOptions();renderSelectedLabTests();
 }
 function removePickedLabTest(id){selectedLabTests=selectedLabTests.filter(t=>Number(t.id)!==id);renderSelectedLabTests()}
 function renderSelectedLabTests(){

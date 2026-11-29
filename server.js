@@ -551,7 +551,39 @@ app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) =>
       );
     }
     await client.query("COMMIT");
-    res.status(201).json({id:subscriber.public_id,name:subscriber.name,visitId:visit.rows[0].id,total,visitDate:visit.rows[0].visit_date});
+
+    // If this gym already sent today's list, keep the same shared list live
+    // and notify central admins that another visit was appended.
+    let listUpdateNotified = 0;
+    const submittedList = await pool.query(
+      "SELECT id FROM lab_daily_submissions WHERE gym_id=$1 AND list_date=$2::date",
+      [gymId, visit.rows[0].visit_date]
+    );
+    if (submittedList.rowCount && pushConfigured()) {
+      const gymInfo = await pool.query("SELECT name FROM gyms WHERE id=$1", [gymId]);
+      const dayTotals = await pool.query(
+        `SELECT COUNT(*)::int AS visits, COALESCE(SUM(v.total),0) AS total
+         FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
+         WHERE s.gym_id=$1 AND v.visit_date=$2::date`,
+        [gymId, visit.rows[0].visit_date]
+      );
+      const devices = await pool.query("SELECT id,subscription FROM push_subscriptions");
+      const payload = JSON.stringify({
+        title: "تحديث القائمة اليومية 📋",
+        body: "أُضيفت زيارة جديدة إلى قائمة " + (gymInfo.rows[0]?.name || "الجيم") +
+          " · " + dayTotals.rows[0].visits + " زيارة · " +
+          Number(dayTotals.rows[0].total).toLocaleString("en-US") + " د.ع",
+        url: "/?openDailyLists=1&date=" + visit.rows[0].visit_date
+      });
+      for (const device of devices.rows) {
+        try { await webpush.sendNotification(device.subscription, payload); listUpdateNotified++; }
+        catch (err) {
+          if (err.statusCode === 404 || err.statusCode === 410) await pool.query("DELETE FROM push_subscriptions WHERE id=$1", [device.id]);
+          else console.error("Push update failed", err.statusCode || err.message);
+        }
+      }
+    }
+    res.status(201).json({id:subscriber.public_id,name:subscriber.name,visitId:visit.rows[0].id,total,visitDate:visit.rows[0].visit_date,listUpdated:Boolean(submittedList.rowCount),notified:listUpdateNotified});
   } catch (e) {
     await client.query("ROLLBACK");
     throw e;

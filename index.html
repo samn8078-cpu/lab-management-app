@@ -539,7 +539,11 @@ async function openGymSubscriberRecord(id){
   const data=await request('/subscribers/'+encodeURIComponent(id));
   const sub=data.subscriber,visits=data.visits||[];
   const total=visits.reduce((a,v)=>a+Number(v.total||0),0);
-  box.innerHTML='<div class="topline"><h3>ملف '+esc(sub.name)+'</h3><button class="secondary" style="width:auto" onclick="loadGymSubscriberList()">رجوع للقائمة</button></div><div class="item"><strong>معلومات المشترك</strong><div class="muted">الهاتف: '+esc(sub.phone||'—')+'<br>تاريخ الميلاد: '+formatDisplayDate(sub.birthDate)+'<br>عدد الزيارات: '+visits.length+'</div><strong>مجموع الزيارات: '+formatIQD(total)+'</strong></div><h3>أرشيف الزيارات حسب التاريخ</h3>'+(visits.length?visits.map(v=>'<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="openArchivedVisit(\\''+encodeURIComponent(sub.name||'')+'\\',\\''+String(v.visitDate||'').slice(0,10)+'\\','+Number(v.total||0)+',\\''+encodeURIComponent(JSON.stringify(v.tests||[]))+'\\')"><span>📅 '+formatDisplayDate(v.visitDate)+'</span><strong>'+formatIQD(v.total)+'　فتح القائمة ↗</strong></button></div>').join(''):'<div class="empty">لا توجد زيارات بعد</div>');
+  const archive=visits.map(v=>{
+   const args=[encodeURIComponent(sub.name||''),String(v.visitDate||'').slice(0,10),Number(v.total||0),encodeURIComponent(JSON.stringify(v.tests||[]))];
+   return '<div class="item"><button type="button" class="secondary" style="width:100%;text-align:right" onclick="openArchivedVisit('+args.map(x=>JSON.stringify(x)).join(',')+')">📅 '+formatDisplayDate(v.visitDate)+' · '+formatIQD(v.total)+' · فتح القائمة ↗</button></div>';
+  }).join('');
+  box.innerHTML='<div class="topline"><h3>ملف '+esc(sub.name)+'</h3><button class="secondary" style="width:auto" onclick="loadGymSubscriberList()">رجوع للقائمة</button></div><div class="item"><strong>معلومات المشترك</strong><div class="muted">الهاتف: '+esc(sub.phone||'—')+'<br>تاريخ الميلاد: '+formatDisplayDate(sub.birthDate)+'<br>عدد الزيارات: '+visits.length+'</div><strong>مجموع الزيارات: '+formatIQD(total)+'</strong></div><h3>أرشيف الزيارات حسب التاريخ</h3>'+(archive||'<div class="empty">لا توجد زيارات بعد</div>');
  }catch(e){box.textContent=e.message}
 }
 async function loadGymSubscriberList(){

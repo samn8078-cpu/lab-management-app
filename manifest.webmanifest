@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "GYM MANAGEMENT",
+  "short_name": "GYM MGMT",
+  "description": "منصة إدارة الجيمات والتحاليل",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#171A1C",
+  "theme_color": "#171A1C",
+  "icons": [
+    {"src":"/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}

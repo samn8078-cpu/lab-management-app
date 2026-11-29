@@ -341,7 +341,7 @@ app.post("/api/subscriptions", auth, gymMemberOnly, asyncRoute(async (req, res) 
   if (!subscriberName || !Number.isFinite(amount) || amount <= 0) {
     return res.status(400).json({ error: "اسم المشترك والمبلغ المدفوع مطلوبان، ولا يُسجل اشتراك بدون دفع" });
   }
-  if (paidAt && !/^\\d{4}-\\d{2}-\\d{2}$/.test(paidAt)) {
+  if (paidAt && !/^\d{4}-\d{2}-\d{2}$/.test(paidAt)) {
     return res.status(400).json({ error: "تاريخ الدفع غير صحيح" });
   }
   const result = await pool.query(

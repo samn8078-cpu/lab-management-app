@@ -460,6 +460,20 @@ async function showGymProfileTab(tab){
   }
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
 }
+async function openSubscriberProfile(id){
+ const box=el('gymProfileContent');
+ if(!box)return;
+ box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';
+ try{
+  const data=await request('/subscribers/'+encodeURIComponent(id));
+  const sub=data.subscriber||{},visits=data.visits||[];
+  const total=visits.reduce((sum,v)=>sum+Number(v.total||0),0);
+  box.innerHTML='<div class="topline"><h3>ملف المشترك · '+esc(sub.name||'')+'</h3><button type="button" class="secondary" style="width:auto" onclick="showGymProfileTab(\'subscribers\')">رجوع للمشتركين</button></div>'+
+   '<div class="item"><strong>معلومات المشترك</strong><div class="muted">الاسم: '+esc(sub.name||'—')+'<br>الهاتف: '+esc(sub.phone||'—')+'<br>تاريخ الميلاد: '+formatDisplayDate(sub.birthDate)+'<br>رقم الملف: '+esc(sub.id||id)+'<br>عدد الزيارات: '+visits.length+'</div><strong>مجموع الزيارات: '+formatIQD(total)+'</strong></div>'+
+   '<h3>أرشيف الزيارات حسب التاريخ</h3>'+
+   (visits.length?visits.map((v,i)=>'<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\'adminSubscriberVisit_'+i+'\').classList.toggle(\'hidden\')"><span>📅 '+formatDisplayDate(v.visitDate)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="adminSubscriberVisit_'+i+'" class="hidden" style="padding:12px"><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>مجموع الزيارة: '+formatIQD(v.total)+'</strong></div></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة لهذا المشترك بعد</div>');
+ }catch(e){box.innerHTML='<div class="notice">'+esc(e.message||'تعذر فتح ملف المشترك')+'</div>'}
+}
 async function openGymSubscriberRecord(id){
  const box=el('gymSubscriberList');if(!box)return;
  box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';

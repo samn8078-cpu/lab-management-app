@@ -204,12 +204,51 @@ let adminGymsCache=[];
 async function loadAdminGyms(){try{const rows=await request('/gyms');adminGymsCache=rows;el('adminGym').innerHTML='<option value="">كل الجيمات</option>'+rows.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');el('gymsList').innerHTML=rows.length?rows.map(g=>'<div class="item"><div class="topline"><div><strong>'+esc(g.name)+'</strong><div class="muted">'+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'')+' · '+esc(g.area||'')+'<br>المشتركون: '+g.subscriber_count+' · '+(g.active?'فعال':'موقوف')+'</div></div><button style="width:auto" onclick="openGymProfile('+Number(g.id)+')">فتح الملف ←</button></div><button class="secondary" onclick="toggleGym('+Number(g.id)+','+(!g.active)+')">'+(g.active?'إيقاف الجيم':'تفعيل الجيم')+'</button></div>').join(''):'<div class="empty">ماكو جيمات مسجلة بعد</div>'}catch(e){el('gymsList').textContent=e.message}}
 function openGymProfile(id){const g=adminGymsCache.find(x=>Number(x.id)===id);if(!g)return;window.currentGymProfile=g;el('gymsSection').classList.add('hidden');el('gymProfileSection').classList.remove('hidden');el('gymProfileTitle').textContent='ملف '+g.name;el('gymProfileInfo').innerHTML='<div class="item"><strong>معلومات الجيم</strong><div class="muted">اسم الجيم: '+esc(g.name)+'<br>اسم المسؤول: '+esc(g.owner_name||'—')+'<br>النوع: '+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'—')+'<br>المنطقة: '+esc(g.area||'—')+'<br>عدد المشتركين: '+g.subscriber_count+'<br>الحالة: '+(g.active?'فعال':'موقوف')+'<br>تاريخ الإنشاء: '+new Date(g.created_at).toLocaleDateString('ar-IQ')+'</div></div>';el('gymProfileContent').innerHTML='<div class="muted">اختاري قائمة المشتركين أو الحسابات.</div>';window.scrollTo({top:0,behavior:'smooth'})}
 function backToGyms(){el('gymProfileSection').classList.add('hidden');el('gymsSection').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
+async function openSubscriberProfile(id){
+ const g=window.currentGymProfile,box=el('gymProfileContent');if(!g)return;
+ box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';
+ try{
+  const data=await request('/subscribers/'+encodeURIComponent(id)+'?gymId='+encodeURIComponent(g.id));
+  const s=data.subscriber;
+  const visits=data.visits||[],docs=data.documents||[];
+  box.innerHTML='<div class="topline"><h3>ملف '+esc(s.name)+'</h3><button class="secondary" style="width:auto" onclick="showGymProfileTab(\\'subscribers\\')">رجوع للقائمة</button></div>'+
+   '<div class="item"><div class="muted">الهاتف: '+esc(s.phone||'—')+'<br>تاريخ الميلاد: '+esc(s.birthDate||'—')+'<br>رقم الملف: '+esc(s.id_public)+'</div></div>'+
+   '<h3>سجل الزيارات ('+visits.length+')</h3>'+
+   (visits.length?visits.map(v=>'<div class="item"><strong>تاريخ الزيارة: '+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+'</strong><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+money(t.price)).join('<br>')+'</div><strong>'+money(v.total)+'</strong><button class="secondary" style="width:auto" onclick="printLabVisit('+Number(v.id)+',\\''+encodeURIComponent(s.name)+'\\',\\''+esc(v.visitDate)+'\\','+Number(v.total)+',\\''+encodeURIComponent(JSON.stringify(v.tests||[]))+'\\')">طباعة / حفظ PDF</button></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة بعد</div>')+
+   '<h3>ملفات نتائج التحاليل (PDF)</h3>'+
+   '<input id="labResultPdf" type="file" accept="application/pdf"><button onclick="uploadLabResult(\\''+esc(id)+'\\')">رفع ملف PDF</button>'+
+   '<div id="labDocsList">'+(docs.length?docs.map(d=>'<div class="item"><strong>'+esc(d.name)+'</strong><div class="muted">تاريخ الرفع: '+new Date(d.uploadedAt).toLocaleDateString('ar-IQ')+'</div><button class="secondary" style="width:auto" onclick="downloadLabDocument(\\''+esc(id)+'\\','+Number(d.id)+')">تنزيل الملف</button></div>').join(''):'<div class="muted">ماكو ملفات مرفوعة لهذا المشترك</div>')+'</div>';
+ }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
+}
+async function uploadLabResult(id){
+ const f=el('labResultPdf')?.files?.[0];if(!f)return alert('اختاري ملف PDF أولاً');
+ if(f.size>10*1024*1024)return alert('الحد الأعلى لحجم الملف 10MB');
+ if(f.type!=='application/pdf')return alert('الملف لازم يكون بصيغة PDF');
+ const reader=new FileReader();
+ reader.onload=async()=>{try{const data=String(reader.result).split(',')[1];await request('/subscribers/'+encodeURIComponent(id)+'/documents',{method:'POST',body:JSON.stringify({fileName:f.name,data})});await openSubscriberProfile(id)}catch(e){alert(e.message)}};
+ reader.readAsDataURL(f);
+}
+async function downloadLabDocument(id,docId){
+ try{
+  const response=await fetch(API+'/subscribers/'+encodeURIComponent(id)+'/documents/'+docId,{headers:{Authorization:'Bearer '+token}});
+  if(!response.ok){let d={};try{d=await response.json()}catch{}throw new Error(d.error||'تعذر تنزيل الملف')}
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='lab-result-'+docId+'.pdf';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }catch(e){alert(e.message)}
+}
+function printLabVisit(visitId,encodedName,date,total,encodedTests){
+ const name=decodeURIComponent(encodedName),tests=JSON.parse(decodeURIComponent(encodedTests)||'[]');
+ const win=window.open('','_blank');if(!win)return alert('اسمحي بفتح نافذة الطباعة حتى تحفظين الزيارة PDF');
+ const rows=tests.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+money(t.price)+'</td></tr>').join('');
+ win.document.write('<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>زيارة التحاليل</title><body style="font-family:Tahoma,Arial;padding:28px;color:#222"><h2>GYM MANAGEMENT</h2><h3>تفاصيل زيارة التحاليل</h3><p>اسم المشترك: '+esc(name)+'</p><p>تاريخ الزيارة: '+esc(date)+'</p><p>رقم الزيارة: '+visitId+'</p><table style="width:100%;border-collapse:collapse" border="1" cellpadding="10"><thead><tr><th>التحليل</th><th>السعر</th></tr></thead><tbody>'+rows+'</tbody></table><h3>المجموع الكلي: '+money(total)+'</h3><script>window.onload=()=>window.print()<\\/script></body></html>');
+ win.document.close();
+}
 async function showGymProfileTab(tab){
  const g=window.currentGymProfile;if(!g)return;const box=el('gymProfileContent');box.innerHTML='<div class="empty">جارٍ التحميل...</div>';
  try{
   if(tab==='subscribers'){
    const rows=await request('/subscribers?gymId='+encodeURIComponent(g.id));
-   box.innerHTML='<h3>قائمة المشتركين ('+rows.length+')</h3>'+(rows.length?rows.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">الهاتف: '+esc(x.phone||'—')+'<br>رقم الملف: '+esc(x.id)+'<br>التحاليل: '+esc((x.tests||[]).map(t=>typeof t==='string'?t:t.name).join('، ')||'—')+'<br>المجموع: '+money(x.total)+'<br>تاريخ التسجيل: '+new Date(x.created).toLocaleDateString('ar-IQ')+'</div></div>').join(''):'<div class="empty">ماكو مشتركين مسجلين لهذا الجيم بعد</div>');
+   box.innerHTML='<h3>قائمة المشتركين ('+rows.length+')</h3>'+(rows.length?rows.map(x=>'<div class="item"><div class="topline"><div><strong>'+esc(x.name)+'</strong><div class="muted">الهاتف: '+esc(x.phone||'—')+'<br>عدد الزيارات: '+Number(x.visitCount||0)+'<br>رقم الملف: '+esc(x.id)+'</div></div><button style="width:auto" onclick="openSubscriberProfile(\\''+esc(x.id)+'\\')">فتح الملف ←</button></div></div>').join(''):'<div class="empty">ماكو مشتركين مسجلين لهذا الجيم بعد</div>');
   }else{
    const data=await request('/revenue?gymId='+encodeURIComponent(g.id));
    box.innerHTML='<h3>سجل الحسابات</h3><div class="item"><div class="muted">إجمالي الإيرادات · '+data.count+' عملية</div><strong style="font-size:24px;color:#b4f36a">'+money(data.total)+'</strong></div>'+(data.rows.length?data.rows.map(x=>'<div class="item"><strong>'+esc(x.subscriberName)+'</strong><div class="muted">'+new Date(x.paidAt+'T12:00:00').toLocaleDateString('ar-IQ')+'</div><strong>'+money(x.amount)+'</strong></div>').join(''):'<div class="empty">ماكو عمليات مسجلة بعد</div>');

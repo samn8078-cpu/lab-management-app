@@ -477,18 +477,19 @@ async function loadGymLabAccountList(){
   el('gymLabAccountPrint').classList.toggle('hidden',!data.rows.length);
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>';summary.classList.add('hidden')}
 }
+function toggleArchive(id){const node=el(id);if(node)node.classList.toggle('hidden')}
 function renderGymLabAccountGroups(rows,monthKey){
  const box=el('gymLabAccountList');
  if(!rows.length){box.innerHTML='<div class="empty">ماكو قوائم مسجلة بهذا الشهر</div>';return}
  const days=[...new Set(rows.map(v=>String(v.visitDate||'').slice(0,10)).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
  const monthId='gymMonthArchive';
- box.innerHTML='<div class="item"><button type="button" class="secondary" style="width:100%;text-align:right" onclick="el(\\''+monthId+'\\').classList.toggle(\\'hidden\\')">📁 '+esc(gymMonthLabel(monthKey))+' · '+days.length+' يوم</button><div id="'+monthId+'">'+days.map(day=>{
+ box.innerHTML='<div class="item"><button type="button" class="secondary" style="width:100%;text-align:right" onclick="toggleArchive(\\''+monthId+'\\')">📁 '+esc(gymMonthLabel(monthKey))+' · '+days.length+' يوم</button><div id="'+monthId+'">'+days.map(day=>{
   const visits=rows.filter(v=>String(v.visitDate||'').slice(0,10)===day);
   const total=visits.reduce((sum,v)=>sum+Number(v.total||0),0);
   const dayId='gymDay_'+day.replace(/-/g,'');
-  return '<div class="item"><button type="button" class="secondary" style="width:100%;text-align:right" onclick="el(\\''+dayId+'\\').classList.toggle(\\'hidden\\')">📅 '+formatDisplayDate(day)+' · '+visits.length+' زيارة · '+formatIQD(total)+'</button><div id="'+dayId+'" class="hidden">'+visits.map((v,vi)=>{
+  return '<div class="item"><button type="button" class="secondary" style="width:100%;text-align:right" onclick="toggleArchive(\\''+dayId+'\\')">📅 '+formatDisplayDate(day)+' · '+visits.length+' زيارة · '+formatIQD(total)+'</button><div id="'+dayId+'" class="hidden">'+visits.map((v,vi)=>{
    const personId=dayId+'_p'+vi;
-   return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\\''+personId+'\\').classList.toggle(\\'hidden\\')"><span>'+esc(v.name)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="'+personId+'" class="hidden" style="padding:12px"><div class="muted">'+esc(v.phone||'—')+'<br>'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>مجموع الزيارة: '+formatIQD(v.total)+'</strong></div></div>';
+   return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="toggleArchive(\\''+personId+'\\')"><span>'+esc(v.name)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="'+personId+'" class="hidden" style="padding:12px"><div class="muted">'+esc(v.phone||'—')+'<br>'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>مجموع الزيارة: '+formatIQD(v.total)+'</strong></div></div>';
   }).join('')+'</div></div>';
  }).join('')+'</div></div>';
 }

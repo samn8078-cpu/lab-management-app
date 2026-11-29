@@ -284,8 +284,9 @@ async function openSubscriberProfile(id){
   const data=await request('/subscribers/'+encodeURIComponent(id)+'?gymId='+encodeURIComponent(g.id));
   const s=data.subscriber;
   const visits=data.visits||[],docs=data.documents||[];
+  const subscriberLabTotal=visits.reduce((sum,v)=>sum+Number(v.total||0),0);
   box.innerHTML='<div class="topline"><h3>ملف '+esc(s.name)+'</h3><button class="secondary" style="width:auto" onclick="showGymProfileTab(\'subscribers\')">رجوع للقائمة</button></div>'+
-   '<div class="item"><div class="muted">الهاتف: '+esc(s.phone||'—')+'<br>تاريخ الميلاد: '+esc(s.birthDate||'—')+'<br>رقم الملف: '+esc(s.id_public)+'</div></div>'+
+   '<div class="item"><div class="muted">الهاتف: '+esc(s.phone||'—')+'<br>تاريخ الميلاد: '+esc(s.birthDate||'—')+'<br>رقم الملف: '+esc(s.id_public)+'</div><strong style="display:block;margin-top:10px;color:#b4f36a">مجموع كل الزيارات: '+money(subscriberLabTotal)+'</strong></div>'+
    '<h3>سجل الزيارات ('+visits.length+')</h3>'+
    (visits.length?visits.map(v=>'<div class="item"><strong>تاريخ الزيارة: '+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+'</strong><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+money(t.price)).join('<br>')+'</div><strong>'+money(v.total)+'</strong><button class="secondary" style="width:auto" onclick="printLabVisit('+Number(v.id)+',\''+encodeURIComponent(s.name)+'\',\''+esc(v.visitDate)+'\','+Number(v.total)+',\''+encodeURIComponent(JSON.stringify(v.tests||[]))+'\')">طباعة / حفظ PDF</button></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة بعد</div>')+
    '<h3>ملفات نتائج التحاليل (PDF)</h3>'+

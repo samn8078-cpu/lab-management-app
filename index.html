@@ -159,10 +159,16 @@ function loadAdminDailyLabLists(){
  box.textContent='جارٍ تحميل القوائم...';
  request('/admin/lab-visits/daily?date='+encodeURIComponent(date)).then(data=>{
   summary.classList.remove('hidden');
-  summary.innerHTML='<strong>المجموع الكلي: '+formatIQD(data.total)+'</strong><br>عدد الزيارات: '+data.visitCount+' · عدد المشتركين: '+data.subscriberCount+' · عدد التحاليل: '+data.testCount+' · عدد الجيمات: '+data.gyms.length;
-  box.innerHTML=data.rows.length?data.gyms.map(g=>{
-   const visits=data.rows.filter(v=>v.gymId===g.id);
-   return '<div class="item"><h3>'+esc(g.name)+'</h3><div class="muted">عدد الزيارات: '+g.visits+' · مجموع الجيم: '+formatIQD(g.total)+'</div>'+visits.map(v=>'<div class="item"><strong>'+esc(v.name)+'</strong><div class="muted">'+esc(v.phone||'—')+' · '+(v.tests||[]).map(t=>esc(t.name)+' ('+formatIQD(t.price)+')').join('، ')+'</div><strong>'+formatIQD(v.total)+'</strong></div>').join('')+'</div>';
+  summary.innerHTML='<strong>المجموع الكلي لكل الجيمات: '+formatIQD(data.total)+'</strong><br>عدد الزيارات: '+data.visitCount+' · عدد المشتركين: '+data.subscriberCount+' · عدد التحاليل: '+data.testCount+' · عدد الجيمات: '+data.gyms.length;
+  box.innerHTML=data.rows.length?data.gyms.map((g,gi)=>{
+   const visits=data.rows.filter(v=>String(v.gymId)===String(g.id));
+   const gymId='dailyGym_'+gi;
+   const people=visits.map((v,vi)=>{
+    const personId=gymId+'_person_'+vi;
+    const tests=(v.tests||[]).map(t=>'<div class="muted">'+esc(t.name)+' — '+formatIQD(t.price)+'</div>').join('');
+    return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\''+personId+'\').classList.toggle(\'hidden\')"><span>'+esc(v.name)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="'+personId+'" class="hidden" style="padding:12px"><div class="muted">رقم الهاتف: '+esc(v.phone||'—')+'</div><div style="margin-top:8px">'+tests+'</div><strong>المجموع النهائي: '+formatIQD(v.total)+'</strong></div></div>';
+   }).join('');
+   return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\''+gymId+'\').classList.toggle(\'hidden\')"><span>🏢 '+esc(g.name)+'</span><strong>'+formatIQD(g.total)+'　⌄</strong></button><div class="muted" style="padding:8px 4px">عدد الزيارات: '+g.visits+' · عدد المشتركين: '+visits.length+'</div><div id="'+gymId+'" class="hidden">'+people+'</div></div>';
   }).join(''):'ماكو قوائم تحاليل مسجلة بهذا التاريخ بعد';
  }).catch(e=>{box.textContent=e.message;summary.classList.add('hidden')});
 }

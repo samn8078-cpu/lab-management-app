@@ -425,7 +425,7 @@ app.post("/api/subscribers/register", auth, asyncRoute(async (req,res)=>{
   else return res.status(403).json({error:"ما عندج صلاحية لإضافة مشترك"});
   if(!Number.isInteger(gymId)||gymId<=0)return res.status(400).json({error:"اختاري الجيم الصحيح"});
   if(!name)return res.status(400).json({error:"اكتبي اسم المشترك"});
-  if(birthDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate))return res.status(400).json({error:"تاريخ الميلاد غير صحيح"});
+  if(birthDate&&!/^\d{4}-\d{2}-\d{2}$/.test(birthDate))return res.status(400).json({error:"تاريخ الميلاد غير صحيح"});
   const gym=await pool.query("SELECT id FROM gyms WHERE id=$1",[gymId]);
   if(!gym.rowCount)return res.status(404).json({error:"الجيم غير موجود"});
   if(phone){

@@ -208,7 +208,7 @@ app.post("/api/registration/gym/:id/approve", auth, superAdminOnly, asyncRoute(a
     const found = await client.query("SELECT * FROM gym_registration_requests WHERE id=$1 AND status='pending' FOR UPDATE", [req.params.id]);
     if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ error: "الطلب غير موجود أو تمت مراجعته" }); }
     const request = found.rows[0];
-    const gymResult = await client.query("INSERT INTO gyms (name) VALUES ($1) RETURNING id,name,created_at,active", [request.gym_name]);
+    const gymResult = await client.query("INSERT INTO gyms (name,owner_name) VALUES ($1,$2) RETURNING id,name,owner_name,created_at,active", [request.gym_name, request.owner_name]);
     const gym = gymResult.rows[0];
     await client.query("INSERT INTO app_users (username,phone,password_hash,role,gym_id) VALUES ($1,$2,$3,'gym_admin',$4)", [request.username, request.phone, request.password_hash, gym.id]);
     await client.query("UPDATE gym_registration_requests SET status='approved',reviewed_at=NOW(),reviewed_by=$1 WHERE id=$2", [Number(req.user.sub), request.id]);

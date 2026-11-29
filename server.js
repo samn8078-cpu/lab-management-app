@@ -357,7 +357,7 @@ app.get("/api/revenue", auth, asyncRoute(async (req, res) => {
   const from = String(req.query.from || "").trim();
   const to = String(req.query.to || "").trim();
   const requestedGym = req.query.gymId ? Number(req.query.gymId) : null;
-  if ((from && !/^\\d{4}-\\d{2}-\\d{2}$/.test(from)) || (to && !/^\\d{4}-\\d{2}-\\d{2}$/.test(to))) {
+  if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) {
     return res.status(400).json({ error: "الفترة المحددة غير صحيحة" });
   }
   if (from && to && from > to) return res.status(400).json({ error: "تاريخ البداية يجب أن يسبق تاريخ النهاية" });

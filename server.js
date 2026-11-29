@@ -39,9 +39,12 @@ async function initDb() {
     CREATE TABLE IF NOT EXISTS gyms (
       id BIGSERIAL PRIMARY KEY,
       name TEXT NOT NULL,
+      owner_name TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       active BOOLEAN NOT NULL DEFAULT TRUE
     );
+
+    ALTER TABLE gyms ADD COLUMN IF NOT EXISTS owner_name TEXT NOT NULL DEFAULT '';
 
     CREATE TABLE IF NOT EXISTS app_users (
       id BIGSERIAL PRIMARY KEY,
@@ -253,33 +256,34 @@ app.get("/api/admins", auth, superAdminOnly, asyncRoute(async (_req, res) => {
 // The central administrator creates each gym and its first responsible account together.
 app.post("/api/gyms", auth, superAdminOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
+  const ownerName = String(req.body.ownerName || "").trim();
+  const phone = String(req.body.phone || "").replace(/\\s+/g, "");
   const username = String(req.body.username || "").trim().toLowerCase();
   const password = String(req.body.password || "");
-  if (!name || !username || password.length < 12) {
-    return res.status(400).json({ error: "اسم الجيم واسم دخول المسؤول وكلمة مرور من 12 حرفاً مطلوبة" });
+  if (!name || !ownerName || !phone || !username || password.length < 12) {
+    return res.status(400).json({ error: "اسم الجيم واسم المسؤول ورقم الهاتف واسم المستخدم وكلمة مرور من 12 حرفاً مطلوبة" });
   }
+  if (!/^\\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: "رقم الهاتف غير صحيح" });
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const gymResult = await client.query(
-      "INSERT INTO gyms (name) VALUES ($1) RETURNING id, name, created_at, active",
-      [name]
+      "INSERT INTO gyms (name,owner_name) VALUES ($1,$2) RETURNING id,name,owner_name,created_at,active",
+      [name, ownerName]
     );
     const gym = gymResult.rows[0];
     const passwordHash = await bcrypt.hash(password, 12);
     await client.query(
-      "INSERT INTO app_users (username,password_hash,role,gym_id) VALUES ($1,$2,'gym_admin',$3)",
-      [username, passwordHash, gym.id]
+      "INSERT INTO app_users (username,phone,password_hash,role,gym_id) VALUES ($1,$2,$3,'gym_admin',$4)",
+      [username, phone, passwordHash, gym.id]
     );
     await client.query("COMMIT");
     res.status(201).json({ gym: { ...gym, id: String(gym.id) }, managerUsername: username });
   } catch (error) {
     await client.query("ROLLBACK");
-    if (error.code === "23505") return res.status(409).json({ error: "اسم الدخول مستخدم مسبقاً" });
+    if (error.code === "23505") return res.status(409).json({ error: "اسم المستخدم أو رقم الهاتف مستخدم مسبقاً" });
     throw error;
-  } finally {
-    client.release();
-  }
+  } finally { client.release(); }
 }));
 
 app.get("/api/gyms", auth, superAdminOnly, asyncRoute(async (_req, res) => {

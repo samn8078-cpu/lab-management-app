@@ -396,11 +396,20 @@ async function showGymProfileTab(tab){
   }
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
 }
+async function openGymSubscriberRecord(id){
+ const box=el('gymSubscriberList');if(!box)return;
+ box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';
+ try{
+  const data=await request('/subscribers/'+encodeURIComponent(id));
+  const s=data.subscriber,visits=data.visits||[];
+  box.innerHTML='<div class="topline"><h3>ملف '+esc(s.name)+'</h3><button class="secondary" style="width:auto" onclick="loadGymSubscriberList()">رجوع للقائمة</button></div><div class="item"><strong>معلومات المشترك</strong><div class="muted">الهاتف: '+esc(s.phone||'—')+'<br>تاريخ الميلاد: '+esc(s.birthDate||'—')+'</div><strong>مجموع الزيارات: '+formatIQD(visits.reduce((a,v)=>a+Number(v.total||0),0))+'</strong></div><h3>سجل الزيارات</h3>'+(visits.length?visits.map(v=>'<div class="item"><strong>'+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+'</strong><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>'+formatIQD(v.total)+'</strong></div>').join(''):'<div class="empty">لا توجد زيارات بعد</div>');
+ }catch(e){box.textContent=e.message}
+}
 async function loadGymSubscriberList(){
  const box=el('gymSubscriberList');if(!box)return;
  try{
   const rows=await request('/subscribers');
-  box.innerHTML=rows.length?rows.map(x=>'<div class="item"><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.phone||'—')+' · عدد الزيارات: '+Number(x.visitCount||0)+'</div></div>').join(''):'ماكو مشتركين مسجلين بعد';
+  box.innerHTML=rows.length?rows.map(x=>'<div class="item"><div class="topline"><div><strong>'+esc(x.name)+'</strong><div class="muted">'+esc(x.phone||'—')+' · عدد الزيارات: '+Number(x.visitCount||0)+'</div></div><button type="button" style="width:auto" onclick="openGymSubscriberRecord(\''+esc(x.id)+'\')">فتح الملف</button></div></div>').join(''):'ماكو مشتركين مسجلين بعد';
  }catch(e){box.textContent=e.message}
 }
 async function registerGymSubscriber(){

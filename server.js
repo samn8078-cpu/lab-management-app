@@ -8,7 +8,7 @@ const { Pool } = require("pg");
 const app = express();
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
   const origin = req.headers.origin || "";
   if (/^https:\/\/lab-management-app-hf73\.onrender\.com$/.test(origin)) {

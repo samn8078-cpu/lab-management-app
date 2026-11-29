@@ -692,9 +692,9 @@ app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
   if(gymId){params.push(gymId);conditions.push(`s.gym_id=$${params.length}`);}
   const where=conditions.length?"WHERE "+conditions.join(" AND "):"";
   const result=await pool.query(
-    `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
+    `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,g.name AS "gymName",
       COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
-     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
+     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id JOIN gyms g ON g.id=s.gym_id
      LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
      ${where}
      GROUP BY v.id,s.id ORDER BY v.visit_date DESC,v.created_at DESC`,params);

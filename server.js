@@ -481,7 +481,7 @@ app.post("/api/push/subscribe",auth,superAdminOnly,asyncRoute(async(req,res)=>{
 }));
 app.post("/api/lab-visits/submit-daily",auth,gymMemberOnly,asyncRoute(async(req,res)=>{
  const date=String(req.body.date||new Date().toISOString().slice(0,10));
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return res.status(400).json({error:"تاريخ القائمة غير صحيح"});
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"تاريخ القائمة غير صحيح"});
  const gymId=Number(req.user.gymId);
  const data=await pool.query(`SELECT COUNT(*)::int AS visits,COALESCE(SUM(v.total),0) AS total
    FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id WHERE s.gym_id=$1 AND v.visit_date=$2::date`,[gymId,date]);

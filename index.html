@@ -317,12 +317,26 @@ function printLabVisit(visitId,encodedName,date,total,encodedTests){
  win.document.write('<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>زيارة التحاليل</title><body style="font-family:Tahoma,Arial;padding:28px;color:#222"><h2>GYM MANAGEMENT</h2><h3>تفاصيل زيارة التحاليل</h3><p>اسم المشترك: '+esc(name)+'</p><p>تاريخ الزيارة: '+esc(date)+'</p><p>رقم الزيارة: '+visitId+'</p><table style="width:100%;border-collapse:collapse" border="1" cellpadding="10"><thead><tr><th>التحليل</th><th>السعر</th></tr></thead><tbody>'+rows+'</tbody></table><h3>المجموع الكلي: '+money(total)+'</h3><script>window.onload=()=>window.print()<\\/script></body></html>');
  win.document.close();
 }
+function showAddGymSubscriberForm(gymId){
+ const panel=el('addGymSubscriberPanel');if(panel)panel.classList.toggle('hidden');
+}
+async function createGymSubscriber(gymId){
+ const name=el('newGymSubscriberName').value.trim();
+ const phone=el('newGymSubscriberPhone').value.trim();
+ const birthDate=el('newGymSubscriberBirth').value;
+ const box=el('newGymSubscriberMsg');
+ if(!name){box.textContent='اكتبي اسم المشترك';box.classList.remove('hidden');return}
+ try{
+  await request('/subscribers/register',{method:'POST',body:JSON.stringify({gymId,name,phone,birthDate})});
+  await showGymProfileTab('subscribers');
+ }catch(e){box.textContent=e.message;box.classList.remove('hidden')}
+}
 async function showGymProfileTab(tab){
  const g=window.currentGymProfile;if(!g)return;const box=el('gymProfileContent');box.innerHTML='<div class="empty">جارٍ التحميل...</div>';
  try{
   if(tab==='subscribers'){
    const rows=await request('/subscribers?gymId='+encodeURIComponent(g.id));
-   box.innerHTML='<h3>قائمة المشتركين ('+rows.length+')</h3>'+(rows.length?rows.map(x=>'<div class="item"><div class="topline"><div><strong>'+esc(x.name)+'</strong><div class="muted">الهاتف: '+esc(x.phone||'—')+'<br>عدد الزيارات: '+Number(x.visitCount||0)+'<br>رقم الملف: '+esc(x.id)+'</div></div><button style="width:auto" onclick="openSubscriberProfile(\''+esc(x.id)+'\')">فتح الملف ←</button></div></div>').join(''):'<div class="empty">ماكو مشتركين مسجلين لهذا الجيم بعد</div>');
+   box.innerHTML='<div class="topline"><h3>قائمة المشتركين ('+rows.length+')</h3><button type="button" style="width:auto" onclick="showAddGymSubscriberForm('+Number(g.id)+')">＋ إضافة مشترك</button></div><div id="addGymSubscriberPanel" class="item hidden"><h3>ملف مشترك جديد</h3><label>اسم المشترك</label><input id="newGymSubscriberName" placeholder="الاسم الكامل"><label>رقم الهاتف</label><input id="newGymSubscriberPhone" placeholder="07xxxxxxxxx"><label>تاريخ الميلاد</label><input id="newGymSubscriberBirth" type="date"><button type="button" onclick="createGymSubscriber('+Number(g.id)+')">حفظ ملف المشترك</button><div id="newGymSubscriberMsg" class="notice hidden"></div></div>'+(rows.length?rows.map(x=>'<div class="item"><div class="topline"><div><strong>'+esc(x.name)+'</strong><div class="muted">الهاتف: '+esc(x.phone||'—')+'<br>عدد الزيارات: '+Number(x.visitCount||0)+'<br>رقم الملف: '+esc(x.id)+'</div></div><button style="width:auto" onclick="openSubscriberProfile(\''+esc(x.id)+'\')">فتح الملف ←</button></div></div>').join(''):'<div class="empty">ماكو مشتركين مسجلين لهذا الجيم بعد</div>');
   }else{
    const data=await request('/revenue?gymId='+encodeURIComponent(g.id));
    box.innerHTML='<h3>سجل الحسابات</h3><div class="item"><div class="muted">إجمالي الإيرادات · '+data.count+' عملية</div><strong style="font-size:24px;color:#b4f36a">'+money(data.total)+'</strong></div>'+(data.rows.length?data.rows.map(x=>'<div class="item"><strong>'+esc(x.subscriberName)+'</strong><div class="muted">'+new Date(x.paidAt+'T12:00:00').toLocaleDateString('ar-IQ')+'</div><strong>'+money(x.amount)+'</strong></div>').join(''):'<div class="empty">ماكو عمليات مسجلة بعد</div>');

@@ -414,6 +414,34 @@ app.get("/api/subscribers", auth, asyncRoute(async (req, res) => {
   res.json(result.rows);
 }));
 
+// Register a subscriber profile without creating a lab visit.
+app.post("/api/subscribers/register", auth, asyncRoute(async (req,res)=>{
+  const name=String(req.body.name||"").trim();
+  const phone=String(req.body.phone||"").trim();
+  const birthDate=String(req.body.birthDate||"").trim();
+  let gymId;
+  if(req.user.role==="superadmin") gymId=Number(req.body.gymId);
+  else if(["gym_admin","staff"].includes(req.user.role)&&req.user.gymId) gymId=Number(req.user.gymId);
+  else return res.status(403).json({error:"ما عندج صلاحية لإضافة مشترك"});
+  if(!Number.isInteger(gymId)||gymId<=0)return res.status(400).json({error:"اختاري الجيم الصحيح"});
+  if(!name)return res.status(400).json({error:"اكتبي اسم المشترك"});
+  if(birthDate&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate))return res.status(400).json({error:"تاريخ الميلاد غير صحيح"});
+  const gym=await pool.query("SELECT id FROM gyms WHERE id=$1",[gymId]);
+  if(!gym.rowCount)return res.status(404).json({error:"الجيم غير موجود"});
+  if(phone){
+    const duplicate=await pool.query("SELECT public_id FROM subscribers WHERE gym_id=$1 AND phone=$2 LIMIT 1",[gymId,phone]);
+    if(duplicate.rowCount)return res.status(409).json({error:"هذا الرقم مسجل مسبقاً. اختاري ملف المشترك الموجود"});
+  }
+  const publicId="LAB-"+Date.now()+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
+  const created=await pool.query(
+    `INSERT INTO subscribers (public_id,name,phone,birth_date,created_by,gym_id)
+     VALUES ($1,$2,$3,NULLIF($4,'')::date,$5,$6)
+     RETURNING public_id AS id,name,phone,birth_date AS "birthDate"`,
+    [publicId,name,phone,birthDate,Number(req.user.sub),gymId]
+  );
+  res.status(201).json(created.rows[0]);
+}));
+
 app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
   const phone = String(req.body.phone || "").trim();

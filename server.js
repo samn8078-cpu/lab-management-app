@@ -78,6 +78,7 @@ async function initDb() {
       reviewed_at TIMESTAMPTZ,
       reviewed_by BIGINT REFERENCES app_users(id)
     );
+    ALTER TABLE gym_registration_requests ADD COLUMN IF NOT EXISTS gym_type TEXT NOT NULL DEFAULT 'mixed';
     CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_username_unique ON gym_registration_requests(username) WHERE status='pending';
     CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_phone_unique ON gym_registration_requests(phone) WHERE status='pending';
 

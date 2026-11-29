@@ -176,6 +176,21 @@ async function initDb() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
     CREATE INDEX IF NOT EXISTS lab_tests_active_category_idx ON lab_tests(active, category, name);
+    INSERT INTO lab_tests (category,name,price)
+    SELECT 'تحاليل عامة', v.name, v.price
+    FROM (VALUES
+      ('صورة الدم', 10000),
+      ('وظائف كلى', 12000),
+      ('وظائف كبد', 12000),
+      ('هرمونات', 15000),
+      ('غدة', 10000),
+      ('مخزون حديد', 10000),
+      ('فيتامين دي', 15000)
+    ) AS v(name,price)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM lab_tests t
+      WHERE t.category='تحاليل عامة' AND t.name=v.name AND t.active=TRUE
+    );
   `);
 
   // Preserve the existing first administrator while upgrading the old single-account schema.

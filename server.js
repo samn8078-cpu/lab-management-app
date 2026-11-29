@@ -495,7 +495,7 @@ app.get("/api/subscribers/:id", auth, asyncRoute(async (req,res)=>{
 app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
   const from=String(req.query.from||"").trim();
   const to=String(req.query.to||"").trim();
-  const validDate=value=>!value||/^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+  const validDate=value=>!value||/^\d{4}-\d{2}-\d{2}$/.test(value);
   if(!validDate(from)||!validDate(to))return res.status(400).json({error:"الفترة المحددة غير صحيحة"});
   if(from&&to&&from>to)return res.status(400).json({error:"تاريخ البداية يجب أن يسبق تاريخ النهاية"});
   let gymId;

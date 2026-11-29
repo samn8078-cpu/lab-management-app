@@ -491,6 +491,39 @@ app.get("/api/subscribers/:id", auth, asyncRoute(async (req,res)=>{
   res.json({subscriber,visits:visits.rows,documents:docs.rows});
 }));
 
+// Date-filtered lab visit register with financial and activity totals.
+app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
+  const from=String(req.query.from||"").trim();
+  const to=String(req.query.to||"").trim();
+  const validDate=value=>!value||/^\\d{4}-\\d{2}-\\d{2}$/.test(value);
+  if(!validDate(from)||!validDate(to))return res.status(400).json({error:"الفترة المحددة غير صحيحة"});
+  if(from&&to&&from>to)return res.status(400).json({error:"تاريخ البداية يجب أن يسبق تاريخ النهاية"});
+  let gymId;
+  if(req.user.role==="superadmin")gymId=req.query.gymId?Number(req.query.gymId):null;
+  else {if(!req.user.gymId)return res.status(403).json({error:"الحساب غير مرتبط بجيم"});gymId=Number(req.user.gymId);}
+  const params=[];
+  const conditions=[];
+  if(from){params.push(from);conditions.push(`v.visit_date >= ${params.length}::date`);}
+  if(to){params.push(to);conditions.push(`v.visit_date <= ${params.length}::date`);}
+  if(gymId){params.push(gymId);conditions.push(`s.gym_id=${params.length}`);}
+  const where=conditions.length?"WHERE "+conditions.join(" AND "):"";
+  const result=await pool.query(
+    `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
+      COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
+     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
+     LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
+     ${where}
+     GROUP BY v.id,s.id ORDER BY v.visit_date DESC,v.created_at DESC`,params);
+  const rows=result.rows;
+  res.json({
+    from:from||null,to:to||null,rows,
+    total:rows.reduce((sum,row)=>sum+Number(row.total||0),0),
+    visitCount:rows.length,
+    subscriberCount:new Set(rows.map(row=>row.subscriberId)).size,
+    testCount:rows.reduce((sum,row)=>sum+(row.tests||[]).length,0)
+  });
+}));
+
 app.get("/api/lab-visits/daily", auth, asyncRoute(async (req,res)=>{
   const date=String(req.query.date||"").trim();
   if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"التاريخ غير صحيح"});

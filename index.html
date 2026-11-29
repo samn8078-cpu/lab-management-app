@@ -479,7 +479,7 @@ async function fetchGymLabAccountData(from,to){
  const data=await request('/lab-visits/report?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));
  currentGymLabAccountReport=data;return data;
 }
-async async function loadGymLabAccountList(){
+async function loadGymLabAccountList(){
  const box=el('gymLabAccountList'),summary=el('gymLabAccountSummary');if(!box)return;
  const today=localToday(),month=today.slice(0,7),from=month+'-01';
  box.innerHTML='<div class="empty">جارٍ تحميل ملخص الإيرادات...</div>';

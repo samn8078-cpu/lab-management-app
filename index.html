@@ -322,99 +322,37 @@ function printLabVisitReport(){
 let lastSavedLabVisit=null;
 function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function setLabVisitToday(){const field=el('labVisitDate');if(field&&!field.value)field.value=localToday()}
-function printLabVisit(){
- if(!lastSavedLabVisit)return;
- const v=lastSavedLabVisit;
- const rows=v.tests.map((t,i)=>'<tr><td class="num">'+(i+1)+'</td><td>'+esc(t.name)+'</td><td class="check">□</td></tr>').join('');
- const w=window.open('','_blank','width=760,height=850');
- if(!w){alert('اسمحي بفتح النافذة حتى تتمكني من طباعة الطلب');return}
- const date=formatAnyDate(v.visitDate);
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GYM MANAGEMENT · فورما التحاليل</title><style>*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:18px;background:#171a1c;color:#f5f5f2}.toolbar{max-width:760px;margin:0 auto 14px;display:flex;gap:10px}.toolbar button{font:inherit;border:1px solid #4a5558;border-radius:10px;padding:11px 16px;background:#b4f36a;color:#171a1c;font-weight:bold;cursor:pointer}.toolbar button.secondary{background:#303638;color:#f5f5f2}.sheet{max-width:760px;margin:auto;border:1px solid #485255;border-radius:18px;overflow:hidden;background:#202729}.head{background:#171a1c;color:#f5f5f2;padding:24px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:5px solid #b4f36a}.brand{font-size:22px;font-weight:900;letter-spacing:2px}.brand span{color:#b4f36a}.subbrand{font-size:12px;color:#c4ccc7;margin-top:6px}.tag{border:1px solid #b4f36a;color:#b4f36a;border-radius:20px;padding:7px 12px;font-size:11px}.content{padding:26px}.title{font-size:19px;margin:0 0 18px;color:#f5f5f2}.meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#2b3335;border:1px solid #485255;border-radius:12px;padding:15px;margin-bottom:22px}.field{font-size:13px;line-height:1.9}.field b{color:#aeb8b3}.field strong{color:#f5f5f2}.tabletitle{font-size:14px;font-weight:bold;margin:0 0 10px;color:#f5f5f2}table{width:100%;border-collapse:collapse}th{background:#303a3d;color:#b4f36a;font-size:13px}th,td{padding:12px;border:1px solid #485255;text-align:right}td.num,td.check{text-align:center;width:48px;color:#b4f36a}.total{margin-top:22px;padding:17px 18px;background:#171a1c;color:#f5f5f2;border-right:5px solid #b4f36a;border-radius:12px;display:flex;justify-content:space-between;align-items:center;font-weight:bold}.total strong{color:#b4f36a;font-size:22px}.foot{text-align:center;color:#aeb8b3;font-size:11px;padding:0 20px 22px}.toolbar button{width:auto;margin:0}@media print{body{padding:0;background:#171a1c!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.toolbar{display:none!important}.sheet{border:0;border-radius:0}.head,.total,th,.meta{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style><div class="toolbar"><button onclick="window.print()">طباعة / حفظ PDF</button><button class="secondary" onclick="window.close()">رجوع للتطبيق</button></div><div class="sheet"><header class="head"><div><div class="brand">GYM <span>MANAGEMENT</span></div><div class="subbrand">منصة إدارة الجيمات والحسابات</div></div><div class="tag">LAB REQUEST</div></header><main class="content"><h1 class="title">فورما طلب التحاليل</h1><section class="meta"><div class="field"><b>اسم المشترك</b><br><strong>'+esc(v.name)+'</strong></div><div class="field"><b>تاريخ الزيارة</b><br><strong>'+esc(date)+'</strong></div><div class="field"><b>رقم الهاتف</b><br><strong>'+esc(v.phone||'—')+'</strong></div><div class="field"><b>رقم الملف</b><br><strong>'+esc(v.id||'—')+'</strong></div></section><div class="tabletitle">التحاليل المطلوبة</div><table><thead><tr><th style="width:48px;text-align:center">#</th><th>اسم التحليل</th><th style="width:48px;text-align:center">تم</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total"><span>المجموع النهائي</span><strong>'+formatIQD(v.total)+'</strong></div></main><footer class="foot">نتمنى لكم دوام الصحة والعافية</footer></div></html>');
- w.document.close();
-}
-async function saveLabSubscriber(){
- const name=el('labSubscriberName').value.trim(),phone=el('labSubscriberPhone').value.trim();
- const birthDate=el('labSubscriberBirth').value,visitDate=el('labVisitDate').value||localToday();
- const existingSubscriberId=el('existingLabSubscriber').value;
- const testIds=selectedLabTests.map(x=>Number(x.id));
- if(!name||!testIds.length)return showMsg('gymTestMsg','اكتبي اسم المشترك واختاري تحليل واحد على الأقل');
- const testsSnapshot=selectedLabTests.map(x=>({name:x.name,price:Number(x.price)}));
- try{
-  const saved=await request('/subscribers',{method:'POST',body:JSON.stringify({name,phone,birthDate,visitDate,testIds,existingSubscriberId})});
-  lastSavedLabVisit={...saved,name,phone,birthDate,visitDate,tests:testsSnapshot};
-  el('printLabVisitBtn').classList.remove('hidden');
-  showMsg('gymTestMsg','تم حفظ الزيارة بنجاح · رقم الملف: '+saved.id+' · المجموع: '+formatIQD(saved.total)+' · يمكنك طباعة الطلب PDF');
-  el('labSubscriberName').value='';el('labSubscriberPhone').value='';el('labSubscriberBirth').value='';el('existingLabSubscriber').value='';await loadExistingLabSubscribers();
-  selectedLabTests=[];renderSelectedLabTests();await loadDailyLabVisits();await loadGymLabAccountList();setLabVisitToday();
- }catch(e){showMsg('gymTestMsg',e.message)}
-}
-async function loadRequests(){const box=el('requestList');box.textContent='جارٍ تحميل الطلبات...';try{const rows=await request('/registration/gym');const pending=rows.filter(x=>x.status==='pending');if(!pending.length){box.innerHTML='<div class="empty">لا توجد طلبات بانتظار الموافقة</div>';return}box.innerHTML=pending.map(x=>'<div class="item"><strong>'+esc(x.gym_name)+'</strong><div class="muted">المسؤول: '+esc(x.owner_name||'—')+'<br>النوع: '+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[x.gym_type]||'—')+'<br>المنطقة: '+esc(x.area||'—')+'<br>الهاتف: '+esc(x.phone)+'<br>اسم المستخدم: '+esc(x.username)+'<br>تاريخ الطلب: '+new Date(x.created_at).toLocaleString('ar-IQ')+'</div><div class="actions"><button onclick="reviewRequest('+Number(x.id)+',\'approve\')">موافقة وتفعيل</button><button class="danger" onclick="reviewRequest('+Number(x.id)+',\'reject\')">رفض</button></div></div>').join('')}catch(e){box.textContent=e.message}}
-async function reviewRequest(id,action){if(!confirm(action==='approve'?'تأكيد الموافقة وتفعيل حساب الجيم؟':'تأكيد رفض الطلب؟'))return;try{const data=await request('/registration/gym/'+id+'/'+action,{method:'POST',body:'{}'});alert(data.message||'تم');loadRequests()}catch(e){alert(e.message)}}
-function logout(){token='';currentUser=null;sessionStorage.removeItem('gymToken');localStorage.removeItem('gymToken');hideViews();el('authView').classList.remove('hidden');setMode('login')}
-
-function showMsg(id,text){const box=el(id);box.textContent=text;box.classList.remove('hidden')}
-async function addSubscription(){const subscriberName=el('subName').value.trim(),amount=Number(el('subAmount').value),paidAt=el('subPaidAt').value;if(!subscriberName||!Number.isFinite(amount)||amount<=0)return showMsg('subMsg','اكتبي اسم المشترك والمبلغ المستلم الصحيح');try{await request('/subscriptions',{method:'POST',body:JSON.stringify({subscriberName,amount,paidAt})});showMsg('subMsg','تم حفظ الاشتراك وإضافته إلى إيرادات الجيم');el('subName').value='';el('subAmount').value='';loadRevenue(false)}catch(e){showMsg('subMsg',e.message)}}
-async function createGym(){const name=el('newGymName').value.trim(),ownerName=el('newGymOwner').value.trim(),gymType=el('newGymType').value,area=el('newGymArea').value==='أخرى'?el('newGymAreaOther').value.trim():el('newGymArea').value,phone=el('newGymPhone').value.trim(),username=el('newGymUser').value.trim(),password=el('newGymPass').value;if(!name||!ownerName||!gymType||!area||!phone||!username||password.length<12)return showMsg('createGymMsg','أكملي كل البيانات، وكلمة المرور 12 حرفاً على الأقل');try{await request('/gyms',{method:'POST',body:JSON.stringify({name,ownerName,gymType,area,phone,username,password})});showMsg('createGymMsg','تم إنشاء الجيم وحساب المسؤول بنجاح');['newGymName','newGymOwner','newGymPhone','newGymUser','newGymPass','newGymAreaOther'].forEach(id=>el(id).value='');el('newGymArea').value='';toggleAreaOther('newGymArea','newGymAreaOther');loadAdminGyms()}catch(e){showMsg('createGymMsg',e.message)}}
-async function toggleGym(id,active){try{await request('/gyms/'+id+'/status',{method:'PATCH',body:JSON.stringify({active})});loadAdminGyms()}catch(e){alert(e.message)}}
-let adminGymsCache=[];
-async function loadAdminGyms(){try{const rows=await request('/gyms');adminGymsCache=rows;el('adminGym').innerHTML='<option value="">كل الجيمات</option>'+rows.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');el('gymsList').innerHTML=rows.length?rows.map(g=>'<div class="item"><div class="topline"><div><strong>'+esc(g.name)+'</strong><div class="muted">'+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'')+' · '+esc(g.area||'')+'<br>المشتركون: '+g.subscriber_count+' · '+(g.active?'فعال':'موقوف')+'</div></div><button style="width:auto" onclick="openGymProfile('+Number(g.id)+')">فتح الملف ←</button></div><button class="secondary" onclick="toggleGym('+Number(g.id)+','+(!g.active)+')">'+(g.active?'إيقاف الجيم':'تفعيل الجيم')+'</button></div>').join(''):'<div class="empty">ماكو جيمات مسجلة بعد</div>'}catch(e){el('gymsList').textContent=e.message}}
-function openGymProfile(id){const g=adminGymsCache.find(x=>Number(x.id)===id);if(!g)return;window.currentGymProfile=g;el('gymsSection').classList.add('hidden');el('gymProfileSection').classList.remove('hidden');el('gymProfileTitle').textContent='ملف '+g.name;renderGymProfileInfo(g);el('gymProfileContent').innerHTML='<div class="muted">اختاري قائمة المشتركين أو الحسابات.</div>';window.scrollTo({top:0,behavior:'smooth'})}
-function renderGymProfileInfo(g){
- el('gymProfileInfo').innerHTML='<div class="item"><div class="topline"><strong>معلومات الجيم</strong><button type="button" class="secondary" style="width:auto" onclick="toggleGymInfoEditor()">تعديل المعلومات</button></div><div class="muted">اسم الجيم: '+esc(g.name)+'<br>اسم المسؤول: '+esc(g.owner_name||'—')+'<br>النوع: '+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'—')+'<br>المنطقة: '+esc(g.area||'—')+'<br>الهاتف: '+esc(g.phone||'—')+'<br>عدد المشتركين: '+g.subscriber_count+'<br>الحالة: '+(g.active?'فعال':'موقوف')+'<br>تاريخ الإنشاء: '+new Date(g.created_at).toLocaleDateString('ar-IQ')+'</div><div id="gymInfoEditor" class="hidden"><label>اسم المسؤول</label><input id="editGymOwner" value="'+esc(g.owner_name||'')+'"><label>نوع الجيم</label><select id="editGymType"><option value="women" '+(g.gym_type==='women'?'selected':'')+'>نسائي</option><option value="men" '+(g.gym_type==='men'?'selected':'')+'>رجالي</option><option value="mixed" '+(g.gym_type==='mixed'?'selected':'')+'>مختلط</option></select><label>المنطقة</label><input id="editGymArea" value="'+esc(g.area||'')+'"><label>رقم الهاتف</label><input id="editGymPhone" type="tel" value="'+esc(g.phone||'')+'"><button type="button" onclick="saveGymInfo()">حفظ التعديلات</button><button type="button" class="secondary" onclick="toggleGymInfoEditor()">إلغاء</button><div id="editGymInfoMsg" class="notice hidden"></div></div></div>';
-}
-function toggleGymInfoEditor(){el('gymInfoEditor').classList.toggle('hidden')}
-async function saveGymInfo(){
- const g=window.currentGymProfile;if(!g)return;
- const ownerName=el('editGymOwner').value.trim(),gymType=el('editGymType').value,area=el('editGymArea').value.trim(),phone=el('editGymPhone').value.trim();
- try{
-  const updated=await request('/gyms/'+encodeURIComponent(g.id),{method:'PATCH',body:JSON.stringify({ownerName,gymType,area,phone})});
-  Object.assign(g,updated);window.currentGymProfile=g;
-  const index=adminGymsCache.findIndex(x=>Number(x.id)===Number(g.id));if(index>=0)adminGymsCache[index]=g;
-  renderGymProfileInfo(g);showMsg('editGymInfoMsg','تم حفظ معلومات الجيم بنجاح');
-  await loadAdminGyms();
-  window.currentGymProfile=adminGymsCache.find(x=>Number(x.id)===Number(g.id))||g;
-  renderGymProfileInfo(window.currentGymProfile);
- }catch(e){showMsg('editGymInfoMsg',e.message)}
-}
-function backToGyms(){el('gymProfileSection').classList.add('hidden');el('gymsSection').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-async function openSubscriberProfile(id){
- const g=window.currentGymProfile,box=el('gymProfileContent');if(!g)return;
- box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';
- try{
-  const data=await request('/subscribers/'+encodeURIComponent(id)+'?gymId='+encodeURIComponent(g.id));
-  const s=data.subscriber;
-  const visits=data.visits||[],docs=data.documents||[];
-  const subscriberLabTotal=visits.reduce((sum,v)=>sum+Number(v.total||0),0);
-  box.innerHTML='<div class="topline"><h3>ملف '+esc(s.name)+'</h3><button class="secondary" style="width:auto" onclick="showGymProfileTab(\'subscribers\')">رجوع للقائمة</button></div>'+
-   '<div class="item"><div class="muted">الهاتف: '+esc(s.phone||'—')+'<br>تاريخ الميلاد: '+esc(s.birthDate||'—')+'<br>رقم الملف: '+esc(s.id_public)+'</div><strong style="display:block;margin-top:10px;color:#b4f36a">مجموع كل الزيارات: '+money(subscriberLabTotal)+'</strong></div>'+
-   '<h3>أرشيف الزيارات حسب التاريخ ('+visits.length+')</h3>'+
-   (visits.length?visits.map((v,vi)=>'<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\'adminGymVisit_'+vi+ '\').classList.toggle(\'hidden\')"><span>📅 '+formatDisplayDate(v.visitDate)+'</span><strong>'+money(v.total)+'　⌄</strong></button><div id="adminGymVisit_'+vi+'" class="hidden" style="padding:12px"><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+money(t.price)).join('<br>')+'</div><strong>'+money(v.total)+'</strong><button class="secondary" style="width:auto" onclick="printLabVisit('+Number(v.id)+',\''+encodeURIComponent(s.name)+'\',\''+formatDisplayDate(v.visitDate)+'\','+Number(v.total)+',\''+encodeURIComponent(JSON.stringify(v.tests||[]))+'\')">طباعة / حفظ PDF</button></div></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة بعد</div>')+
-   '<h3>ملفات نتائج التحاليل (PDF)</h3>'+
-   '<input id="labResultPdf" type="file" accept="application/pdf"><button onclick="uploadLabResult(\''+esc(id)+'\')">رفع ملف PDF</button>'+
-   '<div id="labDocsList">'+(docs.length?docs.map(d=>'<div class="item"><strong>'+esc(d.name)+'</strong><div class="muted">تاريخ الرفع: '+formatAnyDate(d.uploadedAt)+'</div><button class="secondary" style="width:auto" onclick="downloadLabDocument(\''+esc(id)+'\','+Number(d.id)+')">تنزيل الملف</button></div>').join(''):'<div class="muted">ماكو ملفات مرفوعة لهذا المشترك</div>')+'</div>';
- }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
-}
-async function uploadLabResult(id){
- const f=el('labResultPdf')?.files?.[0];if(!f)return alert('اختاري ملف PDF أولاً');
- if(f.size>10*1024*1024)return alert('الحد الأعلى لحجم الملف 10MB');
- if(f.type!=='application/pdf')return alert('الملف لازم يكون بصيغة PDF');
- const reader=new FileReader();
- reader.onload=async()=>{try{const data=String(reader.result).split(',')[1];await request('/subscribers/'+encodeURIComponent(id)+'/documents',{method:'POST',body:JSON.stringify({fileName:f.name,data})});await openSubscriberProfile(id)}catch(e){alert(e.message)}};
- reader.readAsDataURL(f);
-}
-async function downloadLabDocument(id,docId){
- try{
-  const response=await fetch(API+'/subscribers/'+encodeURIComponent(id)+'/documents/'+docId,{headers:{Authorization:'Bearer '+token}});
-  if(!response.ok){let d={};try{d=await response.json()}catch{}throw new Error(d.error||'تعذر تنزيل الملف')}
-  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='lab-result-'+docId+'.pdf';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
- }catch(e){alert(e.message)}
-}
 function printLabVisit(visitId,encodedName,date,total,encodedTests){
  const name=decodeURIComponent(encodedName),tests=JSON.parse(decodeURIComponent(encodedTests)||'[]');
  const win=window.open('','_blank');if(!win)return alert('اسمحي بفتح نافذة الطباعة حتى تحفظين الزيارة PDF');
- const rows=tests.map(t=>'<tr><td>'+esc(t.name)+'</td></tr>').join('');
- win.document.write('<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>زيارة التحاليل</title><style>*{box-sizing:border-box}body{font-family:Tahoma,Arial;margin:0;padding:18px;background:#171a1c;color:#f5f5f2}.toolbar{max-width:760px;margin:0 auto 14px;display:flex;gap:10px}.toolbar button{padding:11px 16px;border:1px solid #485255;border-radius:10px;background:#b4f36a;color:#171a1c;font:inherit;font-weight:bold}.toolbar .back{background:#303638;color:#f5f5f2}.sheet{max-width:760px;margin:auto;background:#202729;border:1px solid #485255;border-radius:16px;padding:24px}.brand{font-size:22px;font-weight:900;letter-spacing:2px;border-bottom:4px solid #b4f36a;padding-bottom:14px}.brand span{color:#b4f36a}.meta{color:#cbd2cd;line-height:2;margin:18px 0}.meta strong{color:#fff}table{width:100%;border-collapse:collapse}th,td{border:1px solid #485255;padding:12px;text-align:right}th{background:#303a3d;color:#b4f36a}.total{margin-top:20px;padding:16px;background:#171a1c;border-right:5px solid #b4f36a;font-size:19px;font-weight:bold;color:#b4f36a}@media print{body{padding:0;background:#171a1c!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.toolbar{display:none}.sheet{border:0}}</style><div class="toolbar"><button onclick="window.print()">طباعة / حفظ PDF</button><button class="back" onclick="window.close()">رجوع للتطبيق</button></div><main class="sheet"><div class="brand">GYM <span>MANAGEMENT</span></div><h2>تفاصيل زيارة التحاليل</h2><div class="meta">اسم المشترك: <strong>'+esc(name)+'</strong><br>تاريخ الزيارة: <strong>'+esc(date)+'</strong><br>رقم الزيارة: <strong>'+visitId+'</strong></div><table><thead><tr><th>التحاليل المطلوبة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">المجموع الكلي: '+money(total)+'</div></main></html>');
+ const rows=tests.map((t,i)=>'<tr><td class="num">'+(i+1)+'</td><td>'+esc(t.name)+'</td></tr>').join('');
+ win.document.write('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>زيارة التحاليل · GYM MANAGEMENT</title><style>
+ *{box-sizing:border-box}
+ :root{--ink:#202729;--graphite:#171a1c;--muted:#68716d;--line:#d9dfda;--lime:#9bdc55;--lime-dark:#426b20}
+ body{font-family:Tahoma,Arial,sans-serif;margin:0;padding:24px;background:#171a1c;color:#202729}
+ .toolbar{max-width:780px;margin:0 auto 16px;display:flex;gap:10px;justify-content:flex-start}
+ .toolbar button{padding:12px 20px;border:1px solid #485255;border-radius:12px;background:#b4f36a;color:#171a1c;font:inherit;font-weight:800;cursor:pointer}
+ .toolbar .back{background:#303638;color:#f5f5f2}
+ .sheet{max-width:780px;min-height:900px;margin:auto;background:#fff;border:1px solid #dce2dd;border-radius:18px;padding:38px;box-shadow:0 18px 50px #0005}
+ .brand{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:18px;border-bottom:4px solid #b4f36a}
+ .brand-name{font-size:23px;font-weight:900;letter-spacing:2px;color:#202729}
+ .brand-name span{color:#689d31}
+ .brand-tag{font-size:11px;color:#7b8580}
+ h2{font-size:21px;margin:26px 0 18px;color:#202729}
+ .meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 24px}
+ .meta div{padding:13px 15px;border:1px solid #e0e5e1;border-radius:11px;background:#f7f9f6;color:#68716d;font-size:12px}
+ .meta strong{display:block;margin-top:7px;color:#202729;font-size:15px}
+ table{width:100%;border-collapse:collapse;margin-top:8px}
+ th,td{border-bottom:1px solid #e0e5e1;padding:14px 13px;text-align:right;font-size:14px}
+ th{background:#eef5e8;color:#426b20;font-weight:800;border-top:1px solid #dbe8d1}
+ tbody tr:nth-child(even){background:#fafbf9}
+ .num{width:48px;color:#77817b}
+ .total{margin-top:28px;padding:18px 20px;background:#f0f7e9;border:1px solid #d9ebc9;border-right:5px solid #9bdc55;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#426b20;font-weight:800;font-size:17px}
+ .foot{margin-top:50px;padding-top:12px;border-top:1px solid #e0e5e1;text-align:center;color:#929b95;font-size:10px}
+ @page{size:A4;margin:14mm}
+ @media(max-width:600px){body{padding:10px}.sheet{padding:22px;min-height:0}.meta{grid-template-columns:1fr}.brand-name{font-size:19px}.toolbar button{flex:1}}
+ @media print{html,body{background:#fff!important;padding:0!important;margin:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.toolbar{display:none!important}.sheet{max-width:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}.meta div{break-inside:avoid}tr{break-inside:avoid}.foot{margin-top:35px}}
+ </style></head><body><div class="toolbar"><button onclick="window.print()">طباعة / حفظ PDF</button><button class="back" onclick="window.close()">رجوع للتطبيق</button></div><main class="sheet"><div class="brand"><div class="brand-name">GYM <span>MANAGEMENT</span></div><div class="brand-tag">منصة إدارة الجيمات والحسابات</div></div><h2>تفاصيل زيارة التحاليل</h2><div class="meta"><div>اسم المشترك<strong>'+esc(name)+'</strong></div><div>تاريخ الزيارة<strong>'+esc(date)+'</strong></div><div>رقم الزيارة<strong>#'+visitId+'</strong></div><div>عدد التحاليل<strong>'+tests.length+' تحليل</strong></div></div><table><thead><tr><th style="width:48px">#</th><th>التحاليل المطلوبة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total"><span>المجموع الكلي</span><span>'+money(total)+'</span></div><div class="foot">GYM MANAGEMENT · سجل زيارة التحاليل</div></main></body></html>');
  win.document.close();
 }
 function showAddGymSubscriberForm(gymId){

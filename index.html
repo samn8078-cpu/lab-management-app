@@ -155,6 +155,7 @@ function loadAdminHomeDailyBadge(){
   else{badge.textContent='';badge.classList.add('hidden')}
  }).catch(()=>{});
 }
+function toggleDailyElement(id){const node=el(id);if(node)node.classList.toggle('hidden')}
 function loadAdminDailyLabLists(){
  const date=el('adminDailyLabDate')?.value||localToday(),box=el('adminDailyLabContent'),summary=el('adminDailyLabSummary');if(!box)return;
  box.textContent='جارٍ تحميل القوائم...';
@@ -167,9 +168,9 @@ function loadAdminDailyLabLists(){
    const people=visits.map((v,vi)=>{
     const personId=gymId+'_person_'+vi;
     const tests=(v.tests||[]).map(t=>'<div class="muted">'+esc(t.name)+' — '+formatIQD(t.price)+'</div>').join('');
-    return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\\''+personId+'\\').classList.toggle(\\'hidden\\')"><span>'+esc(v.name)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="'+personId+'" class="hidden" style="padding:12px"><div class="muted">رقم الهاتف: '+esc(v.phone||'—')+'</div><div style="margin-top:8px">'+tests+'</div><strong>المجموع النهائي: '+formatIQD(v.total)+'</strong></div></div>';
+    return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="toggleDailyElement('+personId+')"><span>'+esc(v.name)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="'+personId+'" class="hidden" style="padding:12px"><div class="muted">رقم الهاتف: '+esc(v.phone||'—')+'</div><div style="margin-top:8px">'+tests+'</div><strong>المجموع النهائي: '+formatIQD(v.total)+'</strong></div></div>';
    }).join('');
-   return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\\''+gymId+'\\').classList.toggle(\\'hidden\\')"><span>🏢 '+esc(g.name)+'</span><strong>'+formatIQD(g.total)+'　⌄</strong></button><div class="muted" style="padding:8px 4px">عدد الزيارات: '+g.visits+' · عدد المشتركين: '+visits.length+'</div><div class="actions"><button type="button" onclick="openAdminDailyGymList('+gi+')">فتح / حفظ PDF</button><button type="button" class="secondary" onclick="shareAdminDailyGymList('+gi+')">مشاركة</button></div><div id="'+gymId+'" class="hidden">'+people+'</div></div>';
+   return '<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="toggleDailyElement('+gymId+')"><span>🏢 '+esc(g.name)+'</span><strong>'+formatIQD(g.total)+'　⌄</strong></button><div class="muted" style="padding:8px 4px">عدد الزيارات: '+g.visits+' · عدد المشتركين: '+visits.length+'</div><div class="actions"><button type="button" onclick="openAdminDailyGymList('+gi+')">فتح / حفظ PDF</button><button type="button" class="secondary" onclick="shareAdminDailyGymList('+gi+')">مشاركة</button></div><div id="'+gymId+'" class="hidden">'+people+'</div></div>';
   }).join(''):'ماكو قوائم تحاليل مسجلة بهذا التاريخ بعد';
   window.adminDailyExportData={date,gyms:data.gyms.map(g=>({...g,visits:data.rows.filter(v=>String(v.gymId)===String(g.id))}))};
  }).catch(e=>{box.textContent=e.message;summary.classList.add('hidden')});

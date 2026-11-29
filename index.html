@@ -175,6 +175,38 @@ function loadAdminDailyLabLists(){
 }
 function showAdminHome(){loadAdminHomeDailyBadge();['gymsSection','gymProfileSection','requestsSection','accountsSection','analyticsSection','adminDailyLabSection'].forEach(x=>el(x).classList.add('hidden'));el('adminHome').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 function showGymHome(){['gymAccountsSection','gymTestsSection','gymSubscribersSection'].forEach(x=>el(x).classList.add('hidden'));el('gymHome').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
+
+async function loadAdminGyms(){
+ const box=el('gymsList');if(!box)return;
+ box.innerHTML='<div class="empty">جارٍ تحميل الجيمات...</div>';
+ try{
+  const rows=await request('/gyms');
+  if(!rows.length){box.innerHTML='<div class="empty">ماكو جيمات مسجلة بعد</div>';return}
+  box.innerHTML=rows.map(g=>'<div class="item"><div class="topline"><div><strong>'+esc(g.name)+'</strong><div class="muted">'+esc(g.owner_name||'—')+' · '+esc(g.area||'—')+'<br>المشتركون: '+Number(g.subscriber_count||0)+' · الهاتف: '+esc(g.phone||'—')+'</div><span class="status">'+(g.active?'نشط':'موقوف')+'</span></div><button type="button" class="secondary" style="width:auto" onclick="openGymProfile('+Number(g.id)+')">فتح الملف</button></div><button type="button" class="secondary" onclick="toggleGymStatus('+Number(g.id)+','+(!g.active)+')">'+(g.active?'إيقاف الجيم':'تفعيل الجيم')+'</button></div>').join('');
+ }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
+}
+async function loadRequests(){
+ const box=el('requestList');if(!box)return;
+ box.innerHTML='<div class="empty">جارٍ تحميل طلبات التسجيل...</div>';
+ try{
+  const rows=await request('/registration/gym');
+  if(!rows.length){box.innerHTML='<div class="empty">ماكو طلبات تسجيل حالياً</div>';return}
+  box.innerHTML=rows.map(r=>'<div class="item"><strong>'+esc(r.gym_name)+'</strong><div class="muted">المسؤول: '+esc(r.owner_name)+'<br>النوع: '+esc(r.gym_type)+' · المنطقة: '+esc(r.area)+'<br>الهاتف: '+esc(r.phone)+' · المستخدم: '+esc(r.username)+'<br>الحالة: '+esc(r.status)+'</div>'+(r.status==='pending'?'<div class="actions"><button type="button" onclick="reviewGymRequest('+Number(r.id)+',true)">موافقة</button><button type="button" class="danger" onclick="reviewGymRequest('+Number(r.id)+',false)">رفض</button></div>':'')+'</div>').join('');
+ }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
+}
+async function reviewGymRequest(id,approve){
+ if(!confirm(approve?'تأكيد الموافقة على طلب الجيم؟':'تأكيد رفض طلب الجيم؟'))return;
+ try{const r=await request('/registration/gym/'+id+'/'+(approve?'approve':'reject'),{method:'POST'});alert(r.message||'تم تحديث الطلب');await Promise.all([loadRequests(),loadAdminGyms()])}catch(e){alert(e.message)}
+}
+async function toggleGymStatus(id,active){
+ try{await request('/gyms/'+id+'/status',{method:'PATCH',body:JSON.stringify({active})});await loadAdminGyms()}catch(e){alert(e.message)}
+}
+async function createGym(){
+ const payload={name:el('newGymName').value.trim(),ownerName:el('newGymOwner').value.trim(),gymType:el('newGymType').value,area:el('newGymArea').value==='أخرى'?el('newGymAreaOther').value.trim():el('newGymArea').value,phone:el('newGymPhone').value.trim(),username:el('newGymUser').value.trim(),password:el('newGymPass').value};
+ const box=el('createGymMsg');
+ if(!payload.name||!payload.ownerName||!payload.area||!payload.phone||!payload.username||payload.password.length<12){box.textContent='أكملي البيانات المطلوبة وتحققي أن كلمة المرور 12 حرفاً على الأقل';box.classList.remove('hidden');return}
+ try{await request('/gyms',{method:'POST',body:JSON.stringify(payload)});box.textContent='تم إنشاء الجيم وحساب المسؤول';box.classList.remove('hidden');['newGymName','newGymOwner','newGymAreaOther','newGymPhone','newGymUser','newGymPass'].forEach(id=>{if(el(id))el(id).value=''});await loadAdminGyms()}catch(e){box.textContent=e.message;box.classList.remove('hidden')}
+}
 function hideViews(){['authView','adminView','gymView'].forEach(id=>el(id).classList.add('hidden'))}
 function logout(){
  token='';

@@ -139,7 +139,7 @@ function loadAdminDailyLabLists(){
   }).join(''):'ماكو قوائم تحاليل مسجلة بهذا التاريخ بعد';
  }).catch(e=>{box.textContent=e.message;summary.classList.add('hidden')});
 }
-['gymsSection','gymProfileSection','requestsSection','accountsSection','analyticsSection','adminDailyLabSection'].forEach(x=>el(x).classList.add('hidden'));el('adminHome').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
+function showAdminHome(){loadAdminHomeDailyBadge();['gymsSection','gymProfileSection','requestsSection','accountsSection','analyticsSection','adminDailyLabSection'].forEach(x=>el(x).classList.add('hidden'));el('adminHome').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 function showGymHome(){['subscriptionSection','gymAccountsSection','gymTestsSection','gymSubscribersSection'].forEach(x=>el(x).classList.add('hidden'));el('gymHome').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 function hideViews(){['authView','adminView','gymView'].forEach(id=>el(id).classList.add('hidden'))}
 function showDashboard(){hideViews();if(currentUser?.role==='superadmin'){el('adminView').classList.remove('hidden');loadRequests();loadAdminGyms();loadRevenue(true)}else{el('gymView').classList.remove('hidden');el('gymWelcome').textContent=currentUser?.gymName||'حساب الجيم';loadRevenue(false)}}

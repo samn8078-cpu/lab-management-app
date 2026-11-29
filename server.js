@@ -191,6 +191,29 @@ async function initDb() {
       SELECT 1 FROM lab_tests t
       WHERE t.category='تحاليل عامة' AND t.name=v.name AND t.active=TRUE
     );
+    INSERT INTO lab_tests (category,name,price)
+    SELECT v.category, v.name, v.price
+    FROM (VALUES
+      ('هرمونات','FSH - الهرمون المنبه للجريبات',12000),
+      ('هرمونات','LH - الهرمون الملوتن',12000),
+      ('هرمونات','PRL - هرمون الحليب',12000),
+      ('هرمونات','Testosterone - هرمون التستوستيرون',15000),
+      ('هرمونات','E2 - الإستراديول',15000),
+      ('هرمونات','Progesterone - البروجسترون',15000),
+      ('هرمونات','AMH - مخزون المبيض',25000),
+      ('الغدة الدرقية','TSH - الهرمون المحفز للغدة',12000),
+      ('الغدة الدرقية','T3 - ثلاثي يود الثيرونين',10000),
+      ('الغدة الدرقية','T4 - الثايروكسين',10000),
+      ('الغدة الدرقية','FT3 - ثلاثي يود الثيرونين الحر',12000),
+      ('الغدة الدرقية','FT4 - الثايروكسين الحر',12000)
+    ) AS v(category,name,price)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM lab_tests t
+      WHERE t.category=v.category AND t.name=v.name AND t.active=TRUE
+    );
+    UPDATE lab_tests SET active=FALSE, updated_at=NOW()
+    WHERE (category='تحاليل عامة' AND name IN ('هرمونات','غدة'))
+       OR (category='تحاليل عامة' AND name IN ('هرمونات','غدة') AND active=TRUE);
   `);
 
   // Preserve the existing first administrator while upgrading the old single-account schema.

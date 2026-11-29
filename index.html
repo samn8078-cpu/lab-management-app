@@ -204,6 +204,23 @@ async function reviewGymRequest(id,approve){
  if(!confirm(approve?'تأكيد الموافقة على طلب الجيم؟':'تأكيد رفض طلب الجيم؟'))return;
  try{const r=await request('/registration/gym/'+id+'/'+(approve?'approve':'reject'),{method:'POST'});alert(r.message||'تم تحديث الطلب');await Promise.all([loadRequests(),loadAdminGyms()])}catch(e){alert(e.message)}
 }
+async function openGymProfile(id){
+ try{
+  const rows=await request('/gyms');
+  const gym=rows.find(x=>String(x.id)===String(id));
+  if(!gym)throw new Error('ما لكيت ملف هذا الجيم');
+  window.currentGymProfile=gym;
+  el('gymProfileTitle').textContent='ملف الجيم · '+gym.name;
+  el('gymProfileInfo').innerHTML='<div class="item"><strong>'+esc(gym.name)+'</strong><div class="muted">المسؤول: '+esc(gym.owner_name||'—')+'<br>المنطقة: '+esc(gym.area||'—')+'<br>الهاتف: '+esc(gym.phone||'—')+'<br>المشتركون: '+Number(gym.subscriber_count||0)+'<br>الحالة: '+(gym.active?'نشط':'موقوف')+'</div></div>';
+  el('gymProfileContent').innerHTML='<div class="muted">اختاري إحدى القوائم أعلاه لعرض التفاصيل.</div>';
+  goToSection('gymProfileSection');
+ }catch(e){alert(e.message||'تعذر فتح ملف الجيم')}
+}
+function backToGyms(){
+ window.currentGymProfile=null;
+ goToSection('gymsSection');
+ loadAdminGyms();
+}
 async function toggleGymStatus(id,active){
  try{await request('/gyms/'+id+'/status',{method:'PATCH',body:JSON.stringify({active})});await loadAdminGyms()}catch(e){alert(e.message)}
 }

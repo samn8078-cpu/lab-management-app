@@ -697,7 +697,7 @@ app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
      FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id JOIN gyms g ON g.id=s.gym_id
      LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
      ${where}
-     GROUP BY v.id,s.id ORDER BY v.visit_date DESC,v.created_at DESC`,params);
+     GROUP BY v.id,s.id,g.id,g.name ORDER BY v.visit_date DESC,v.created_at DESC`,params);
   const rows=result.rows;
   res.json({
     from:from||null,to:to||null,rows,

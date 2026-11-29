@@ -466,13 +466,37 @@ async function openSubscriberProfile(id){
  box.innerHTML='<div class="empty">جارٍ تحميل ملف المشترك...</div>';
  try{
   const data=await request('/subscribers/'+encodeURIComponent(id));
-  const sub=data.subscriber||{},visits=data.visits||[];
+  const sub=data.subscriber||{},visits=data.visits||[],docs=data.documents||[];
   const total=visits.reduce((sum,v)=>sum+Number(v.total||0),0);
+  const docHtml=docs.length?docs.map(d=>'<div class="item"><div class="topline"><div><strong>📄 '+esc(d.name)+'</strong><div class="muted">تاريخ الرفع: '+formatAnyDate(d.uploadedAt)+'</div></div><button type="button" style="width:auto" onclick="openSubscriberDocument(\''+esc(id)+'\','+Number(d.id)+')">فتح PDF</button></div></div>').join(''):'<div class="empty">ماكو ملفات PDF مرفوعة لهذا المشترك بعد</div>';
+  const uploadHtml=currentUser?.role==='superadmin'?'<div class="item"><h3>إضافة نتيجة تحليل PDF</h3><p class="muted">ملفات PDF خاصة بالمشترك وتبقى محفوظة بأرشيفه حتى بعد انتهاء الاشتراك. الحد الأعلى 10MB للملف.</p><input id="subscriberPdfFile" type="file" accept="application/pdf,.pdf"><button type="button" onclick="uploadSubscriberDocument(\''+esc(id)+'\')">رفع وحفظ الملف</button><div id="subscriberPdfMsg" class="notice hidden"></div></div>':'';
   box.innerHTML='<div class="topline"><h3>ملف المشترك · '+esc(sub.name||'')+'</h3><button type="button" class="secondary" style="width:auto" onclick="showGymProfileTab(\'subscribers\')">رجوع للمشتركين</button></div>'+
    '<div class="item"><strong>معلومات المشترك</strong><div class="muted">الاسم: '+esc(sub.name||'—')+'<br>الهاتف: '+esc(sub.phone||'—')+'<br>تاريخ الميلاد: '+formatDisplayDate(sub.birthDate)+'<br>رقم الملف: '+esc(sub.id||id)+'<br>عدد الزيارات: '+visits.length+'</div><strong>مجموع الزيارات: '+formatIQD(total)+'</strong></div>'+
    '<h3>أرشيف الزيارات حسب التاريخ</h3>'+
-   (visits.length?visits.map((v,i)=>'<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\'adminSubscriberVisit_'+i+'\').classList.toggle(\'hidden\')"><span>📅 '+formatDisplayDate(v.visitDate)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="adminSubscriberVisit_'+i+'" class="hidden" style="padding:12px"><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>مجموع الزيارة: '+formatIQD(v.total)+'</strong></div></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة لهذا المشترك بعد</div>');
+   (visits.length?visits.map((v,i)=>'<div class="item"><button type="button" class="secondary" style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:right" onclick="el(\'adminSubscriberVisit_'+i+'\').classList.toggle(\'hidden\')"><span>📅 '+formatDisplayDate(v.visitDate)+'</span><strong>'+formatIQD(v.total)+'　⌄</strong></button><div id="adminSubscriberVisit_'+i+'" class="hidden" style="padding:12px"><div class="muted">'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('<br>')+'</div><strong>مجموع الزيارة: '+formatIQD(v.total)+'</strong></div></div>').join(''):'<div class="empty">لا توجد زيارات مسجلة لهذا المشترك بعد</div>')+
+   '<h3>ملفات التحاليل المرفوعة (PDF)</h3>'+uploadHtml+'<div id="subscriberDocumentsList">'+docHtml+'</div>';
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message||'تعذر فتح ملف المشترك')+'</div>'}
+}
+async function uploadSubscriberDocument(id){
+ const file=el('subscriberPdfFile')?.files?.[0],msgBox=el('subscriberPdfMsg');
+ if(!file){if(msgBox){msgBox.textContent='اختاري ملف PDF أولاً';msgBox.classList.remove('hidden')}return}
+ if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){msgBox.textContent='المسموح ملفات PDF فقط';msgBox.classList.remove('hidden');return}
+ if(file.size>10*1024*1024){msgBox.textContent='حجم الملف أكبر من 10MB';msgBox.classList.remove('hidden');return}
+ try{
+  msgBox.textContent='جارٍ رفع الملف...';msgBox.classList.remove('hidden');
+  const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=()=>reject(new Error('تعذر قراءة الملف'));reader.readAsDataURL(file)});
+  await request('/subscribers/'+encodeURIComponent(id)+'/documents',{method:'POST',body:JSON.stringify({fileName:file.name,data:base64})});
+  await openSubscriberProfile(id);
+ }catch(e){msgBox.textContent=e.message||'تعذر رفع الملف';msgBox.classList.remove('hidden')}
+}
+async function openSubscriberDocument(id,documentId){
+ try{
+  const headers={};if(token)headers.Authorization='Bearer '+token;
+  const r=await fetch(API+'/subscribers/'+encodeURIComponent(id)+'/documents/'+encodeURIComponent(documentId),{headers});
+  if(!r.ok){let d={};try{d=await r.json()}catch{}throw new Error(d.error||'تعذر فتح الملف')}
+  const blob=await r.blob(),url=URL.createObjectURL(blob);
+  window.open(url,'_blank');
+ }catch(e){alert(e.message||'تعذر فتح ملف PDF')}
 }
 async function openGymSubscriberRecord(id){
  const box=el('gymSubscriberList');if(!box)return;

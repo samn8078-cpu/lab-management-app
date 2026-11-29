@@ -114,6 +114,36 @@ async function initDb() {
     );
     ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS gym_id BIGINT REFERENCES gyms(id);
 
+    ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS birth_date DATE;
+    CREATE TABLE IF NOT EXISTS lab_visits (
+      id BIGSERIAL PRIMARY KEY,
+      subscriber_id BIGINT NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE,
+      visit_date DATE NOT NULL DEFAULT CURRENT_DATE,
+      total NUMERIC(12,2) NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_by BIGINT REFERENCES app_users(id)
+    );
+    CREATE INDEX IF NOT EXISTS lab_visits_date_idx ON lab_visits(visit_date, id);
+    CREATE INDEX IF NOT EXISTS lab_visits_subscriber_idx ON lab_visits(subscriber_id, visit_date DESC);
+    CREATE TABLE IF NOT EXISTS lab_visit_tests (
+      id BIGSERIAL PRIMARY KEY,
+      visit_id BIGINT NOT NULL REFERENCES lab_visits(id) ON DELETE CASCADE,
+      lab_test_id BIGINT,
+      category TEXT NOT NULL DEFAULT '',
+      test_name TEXT NOT NULL,
+      price NUMERIC(12,2) NOT NULL CHECK (price >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS lab_documents (
+      id BIGSERIAL PRIMARY KEY,
+      subscriber_id BIGINT NOT NULL REFERENCES subscribers(id) ON DELETE CASCADE,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+      file_data BYTEA NOT NULL,
+      uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      uploaded_by BIGINT REFERENCES app_users(id)
+    );
+    CREATE INDEX IF NOT EXISTS lab_documents_subscriber_idx ON lab_documents(subscriber_id, uploaded_at DESC);
+
 
     CREATE TABLE IF NOT EXISTS lab_tests (
       id BIGSERIAL PRIMARY KEY,
@@ -365,40 +395,135 @@ app.patch("/api/lab-tests/:id", auth, superAdminOnly, asyncRoute(async (req, res
   res.json(result.rows[0]);
 }));
 
+// Subscriber records and immutable dated lab visits.
 app.get("/api/subscribers", auth, asyncRoute(async (req, res) => {
-  let result;
-  if (req.user.role === "superadmin") {
-    const gymId = req.query.gymId ? Number(req.query.gymId) : null;
-    result = gymId
-      ? await pool.query("SELECT public_id AS id,name,phone,tests,total,created_at AS created,gym_id AS \"gymId\" FROM subscribers WHERE gym_id=$1 ORDER BY created_at DESC", [gymId])
-      : await pool.query("SELECT public_id AS id,name,phone,tests,total,created_at AS created,gym_id AS \"gymId\" FROM subscribers ORDER BY created_at DESC");
-  } else {
+  let gymId;
+  if (req.user.role === "superadmin") gymId = req.query.gymId ? Number(req.query.gymId) : null;
+  else {
     if (!req.user.gymId) return res.status(403).json({ error: "الحساب غير مرتبط بجيم" });
-    result = await pool.query(
-      "SELECT public_id AS id,name,phone,tests,total,created_at AS created FROM subscribers WHERE gym_id=$1 ORDER BY created_at DESC",
-      [Number(req.user.gymId)]
-    );
+    gymId = Number(req.user.gymId);
   }
+  const params = gymId ? [gymId] : [];
+  const where = gymId ? "WHERE s.gym_id=$1" : "";
+  const result = await pool.query(
+    `SELECT s.public_id AS id,s.name,s.phone,s.birth_date AS "birthDate",s.created_at AS created,
+      COALESCE((SELECT COUNT(*) FROM lab_visits v WHERE v.subscriber_id=s.id),0)::int AS "visitCount",
+      COALESCE((SELECT SUM(v.total) FROM lab_visits v WHERE v.subscriber_id=s.id),0) AS total
+     FROM subscribers s ${where} ORDER BY s.created_at DESC`, params
+  );
   res.json(result.rows);
 }));
 
 app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
   const phone = String(req.body.phone || "").trim();
-  const testIds = Array.isArray(req.body.testIds) ? [...new Set(req.body.testIds.map(Number).filter(Number.isInteger))].slice(0, 50) : [];
-  if (!name || !Number.isFinite(Number(req.body.total || 0)) || !testIds.length) return res.status(400).json({ error: "أدخلي اسم المشترك واختاري تحليلاً واحداً على الأقل" });
+  const birthDate = String(req.body.birthDate || "").trim();
+  const visitDate = String(req.body.visitDate || "").trim();
+  const testIds = Array.isArray(req.body.testIds) ? [...new Set(req.body.testIds.map(Number).filter(Number.isInteger))].slice(0,50) : [];
+  if (!name || !testIds.length) return res.status(400).json({ error: "أدخلي اسم المشترك واختاري تحليلاً واحداً على الأقل" });
+  if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return res.status(400).json({ error: "تاريخ الميلاد غير صحيح" });
+  if (visitDate && !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) return res.status(400).json({ error: "تاريخ الزيارة غير صحيح" });
   const selected = await pool.query("SELECT id,category,name,price FROM lab_tests WHERE active=TRUE AND id = ANY($1::bigint[])", [testIds]);
   if (selected.rowCount !== testIds.length) return res.status(400).json({ error: "بعض التحاليل المختارة غير متاحة، حدّثي القائمة" });
-  const tests = selected.rows.map(t => ({ id: String(t.id), category: t.category, name: t.name, price: Number(t.price) }));
-  const total = tests.reduce((sum,t) => sum + t.price, 0);
-  const publicId = "LAB-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-  const result = await pool.query(
-    `INSERT INTO subscribers (public_id,name,phone,tests,total,created_by,gym_id)
-     VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7)
-     RETURNING public_id AS id,name,phone,tests,total,created_at AS created`,
-    [publicId, name, phone, JSON.stringify(tests), total, Number(req.user.sub), Number(req.user.gymId)]
+  const gymId = Number(req.user.gymId);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    let subscriber;
+    if (phone) {
+      const found = await client.query("SELECT * FROM subscribers WHERE gym_id=$1 AND phone=$2 ORDER BY created_at LIMIT 1 FOR UPDATE", [gymId,phone]);
+      if (found.rowCount) subscriber = found.rows[0];
+    }
+    if (!subscriber) {
+      const publicId = "LAB-" + Date.now() + "-" + Math.random().toString(36).slice(2,7).toUpperCase();
+      const inserted = await client.query(
+        `INSERT INTO subscribers (public_id,name,phone,birth_date,created_by,gym_id)
+         VALUES ($1,$2,$3,NULLIF($4,'')::date,$5,$6) RETURNING *`,
+        [publicId,name,phone,birthDate,Number(req.user.sub),gymId]
+      );
+      subscriber = inserted.rows[0];
+    } else {
+      await client.query("UPDATE subscribers SET name=$1,birth_date=COALESCE(NULLIF($2,'')::date,birth_date) WHERE id=$3", [name,birthDate,subscriber.id]);
+    }
+    const total = selected.rows.reduce((sum,t)=>sum+Number(t.price),0);
+    const visit = await client.query(
+      "INSERT INTO lab_visits (subscriber_id,visit_date,total,created_by) VALUES ($1,COALESCE(NULLIF($2,'')::date,CURRENT_DATE),$3,$4) RETURNING id,visit_date,total,created_at",
+      [subscriber.id,visitDate,total,Number(req.user.sub)]
+    );
+    for (const t of selected.rows) {
+      await client.query(
+        "INSERT INTO lab_visit_tests (visit_id,lab_test_id,category,test_name,price) VALUES ($1,$2,$3,$4,$5)",
+        [visit.rows[0].id,t.id,t.category,t.name,Number(t.price)]
+      );
+    }
+    await client.query("COMMIT");
+    res.status(201).json({id:subscriber.public_id,name:subscriber.name,visitId:visit.rows[0].id,total,visitDate:visit.rows[0].visit_date});
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally { client.release(); }
+}));
+
+app.get("/api/subscribers/:id", auth, asyncRoute(async (req,res)=>{
+  const params=[req.params.id];
+  let scope="";
+  if (req.user.role==="superadmin") {
+    if (req.query.gymId) { params.push(Number(req.query.gymId)); scope=" AND s.gym_id=$2"; }
+  } else {
+    if (!req.user.gymId) return res.status(403).json({error:"الحساب غير مرتبط بجيم"});
+    params.push(Number(req.user.gymId)); scope=" AND s.gym_id=$2";
+  }
+  const found=await pool.query("SELECT s.id,s.public_id AS id_public,s.name,s.phone,s.birth_date AS \"birthDate\" FROM subscribers s WHERE s.public_id=$1"+scope,params);
+  if(!found.rowCount)return res.status(404).json({error:"ملف المشترك غير موجود"});
+  const subscriber=found.rows[0];
+  const visits=await pool.query(
+    `SELECT v.id,v.visit_date AS "visitDate",v.total,v.created_at AS created,
+      COALESCE(json_agg(json_build_object('name',t.test_name,'category',t.category,'price',t.price) ORDER BY t.id) FILTER (WHERE t.id IS NOT NULL),'[]') AS tests
+     FROM lab_visits v LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
+     WHERE v.subscriber_id=$1 GROUP BY v.id ORDER BY v.visit_date DESC,v.id DESC`,[subscriber.id]
   );
-  res.status(201).json(result.rows[0]);
+  const docs=await pool.query("SELECT id,file_name AS name,uploaded_at AS \"uploadedAt\" FROM lab_documents WHERE subscriber_id=$1 ORDER BY uploaded_at DESC",[subscriber.id]);
+  res.json({subscriber,visits:visits.rows,documents:docs.rows});
+}));
+
+app.get("/api/lab-visits/daily", auth, asyncRoute(async (req,res)=>{
+  const date=String(req.query.date||"").trim();
+  if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date))return res.status(400).json({error:"التاريخ غير صحيح"});
+  let gymId;
+  if(req.user.role==="superadmin")gymId=req.query.gymId?Number(req.query.gymId):null;
+  else {if(!req.user.gymId)return res.status(403).json({error:"الحساب غير مرتبط بجيم"});gymId=Number(req.user.gymId);}
+  const params=[date||new Date().toISOString().slice(0,10)];
+  let gymFilter="";
+  if(gymId){params.push(gymId);gymFilter=" AND s.gym_id=$2";}
+  const result=await pool.query(
+    `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
+      COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
+     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
+     LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
+     WHERE v.visit_date=$1::date ${gymFilter}
+     GROUP BY v.id,s.id ORDER BY v.created_at DESC`,params);
+  res.json(result.rows);
+}));
+
+// Uploaded result PDFs are private and admin-only; visit printouts are generated separately in the browser.
+app.post("/api/subscribers/:id/documents", auth, superAdminOnly, asyncRoute(async(req,res)=>{
+  const subscriber=await pool.query("SELECT id FROM subscribers WHERE public_id=$1",[req.params.id]);
+  if(!subscriber.rowCount)return res.status(404).json({error:"ملف المشترك غير موجود"});
+  const name=String(req.body.fileName||"result.pdf").slice(0,180);
+  const encoded=String(req.body.data||"");
+  if(!encoded||encoded.length>14*1024*1024)return res.status(400).json({error:"حجم الملف غير صالح (الحد 10MB)"});
+  const data=Buffer.from(encoded,"base64");
+  if(data.length>10*1024*1024||data.subarray(0,5).toString()!=="%PDF-")return res.status(400).json({error:"الملف يجب أن يكون PDF صالحاً وبحجم لا يتجاوز 10MB"});
+  const saved=await pool.query("INSERT INTO lab_documents(subscriber_id,file_name,file_data,uploaded_by) VALUES($1,$2,$3,$4) RETURNING id,file_name AS name,uploaded_at AS \"uploadedAt\"",
+    [subscriber.rows[0].id,name,data,Number(req.user.sub)]);
+  res.status(201).json(saved.rows[0]);
+}));
+app.get("/api/subscribers/:id/documents/:documentId", auth, superAdminOnly, asyncRoute(async(req,res)=>{
+  const result=await pool.query("SELECT d.file_name,d.file_data FROM lab_documents d JOIN subscribers s ON s.id=d.subscriber_id WHERE s.public_id=$1 AND d.id=$2",[req.params.id,req.params.documentId]);
+  if(!result.rowCount)return res.status(404).json({error:"الملف غير موجود"});
+  res.setHeader("Content-Type","application/pdf");
+  res.setHeader("Content-Disposition",'attachment; filename="result.pdf"');
+  res.send(result.rows[0].file_data);
 }));
 
 // Paid daily subscriptions are the source of gym revenue. Unpaid entries are not accepted.

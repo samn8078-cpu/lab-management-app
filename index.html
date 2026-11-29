@@ -438,8 +438,19 @@ async function showGymProfileTab(tab){
    const rows=await request('/subscribers?gymId='+encodeURIComponent(g.id));
    box.innerHTML='<div class="topline"><h3>قائمة المشتركين ('+rows.length+')</h3><button type="button" style="width:auto" onclick="showAddGymSubscriberForm('+Number(g.id)+')">＋ إضافة مشترك</button></div><div id="addGymSubscriberPanel" class="item hidden"><h3>ملف مشترك جديد</h3><label>اسم المشترك</label><input id="newGymSubscriberName" placeholder="الاسم الكامل"><label>رقم الهاتف</label><input id="newGymSubscriberPhone" placeholder="07xxxxxxxxx"><label>تاريخ الميلاد</label><input id="newGymSubscriberBirth" type="date"><button type="button" onclick="createGymSubscriber('+Number(g.id)+')">حفظ ملف المشترك</button><div id="newGymSubscriberMsg" class="notice hidden"></div></div>'+(rows.length?rows.map(x=>'<div class="item"><div class="topline"><div><strong>'+esc(x.name)+'</strong><div class="muted">الهاتف: '+esc(x.phone||'—')+'<br>عدد الزيارات: '+Number(x.visitCount||0)+'<br>رقم الملف: '+esc(x.id)+'</div></div><button style="width:auto" onclick="openSubscriberProfile(\''+esc(x.id)+'\')">فتح الملف ←</button></div></div>').join(''):'<div class="empty">ماكو مشتركين مسجلين لهذا الجيم بعد</div>');
   }else{
-   const data=await request('/revenue?gymId='+encodeURIComponent(g.id));
-   box.innerHTML='<h3>سجل الحسابات</h3><div class="item"><div class="muted">إجمالي الإيرادات · '+data.count+' عملية</div><strong style="font-size:24px;color:#b4f36a">'+money(data.total)+'</strong></div>'+(data.rows.length?data.rows.map(x=>'<div class="item"><strong>'+esc(x.subscriberName)+'</strong><div class="muted">'+formatAnyDate(x.paidAt)+'</div><strong>'+money(x.amount)+'</strong></div>').join(''):'<div class="empty">ماكو عمليات مسجلة بعد</div>');
+   const gymQuery='gymId='+encodeURIComponent(g.id);
+   const [subscriptionData,labData]=await Promise.all([
+    request('/revenue?'+gymQuery),
+    request('/lab-visits/report?'+gymQuery)
+   ]);
+   const subscriptionRows=(subscriptionData.rows||[]).map(x=>({...x,kind:'اشتراك'}));
+   const labRows=(labData.rows||[]).map(x=>({subscriberName:x.name,amount:x.total,paidAt:x.visitDate,kind:'تحاليل'}));
+   const rows=[...subscriptionRows,...labRows].sort((a,b)=>String(b.paidAt||'').localeCompare(String(a.paidAt||'')));
+   const total=Number(subscriptionData.total||0)+Number(labData.total||0);
+   box.innerHTML='<h3>سجل الحسابات</h3>'+
+    '<div class="item"><div class="muted">إجمالي الإيرادات · '+rows.length+' عملية</div><strong style="font-size:24px;color:#b4f36a">'+money(total)+'</strong>'+
+    '<div class="small" style="margin-top:8px">الاشتراكات: '+money(subscriptionData.total)+' · التحاليل: '+money(labData.total)+'</div></div>'+
+    (rows.length?rows.map(x=>'<div class="item"><strong>'+esc(x.subscriberName)+'</strong><div class="muted">'+esc(x.kind)+' · '+formatAnyDate(x.paidAt)+'</div><strong>'+money(x.amount)+'</strong></div>').join(''):'<div class="empty">ماكو عمليات مسجلة بعد</div>');
   }
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
 }

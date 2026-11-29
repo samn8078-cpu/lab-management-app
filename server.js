@@ -374,8 +374,8 @@ app.patch("/api/gyms/:id", auth, superAdminOnly, asyncRoute(async (req,res)=>{
   const ownerName=String(req.body.ownerName||"").trim();
   const gymType=String(req.body.gymType||"");
   const area=String(req.body.area||"").trim();
-  const phone=String(req.body.phone||"").replace(/\\s+/g,"");
-  if(!ownerName||ownerName.length>120||!["women","men","mixed"].includes(gymType)||!area||area.length>80||!/^\\+?[0-9]{8,15}$/.test(phone))
+  const phone=String(req.body.phone||"").replace(/\s+/g,"");
+  if(!ownerName||ownerName.length>120||!["women","men","mixed"].includes(gymType)||!area||area.length>80||!/^\+?[0-9]{8,15}$/.test(phone))
     return res.status(400).json({error:"تأكدي من اسم المسؤول والنوع والمنطقة ورقم الهاتف"});
   const client=await pool.connect();
   try{

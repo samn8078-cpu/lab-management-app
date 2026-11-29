@@ -8,7 +8,7 @@ const { Pool } = require("pg");
 const app = express();
 app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "15mb" }));
 app.use((req, res, next) => {
   const origin = req.headers.origin || "";
   if (/^https:\/\/lab-management-app-hf73\.onrender\.com$/.test(origin)) {
@@ -419,6 +419,7 @@ app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) =>
   const phone = String(req.body.phone || "").trim();
   const birthDate = String(req.body.birthDate || "").trim();
   const visitDate = String(req.body.visitDate || "").trim();
+  const existingPublicId = String(req.body.existingSubscriberId || "").trim();
   const testIds = Array.isArray(req.body.testIds) ? [...new Set(req.body.testIds.map(Number).filter(Number.isInteger))].slice(0,50) : [];
   if (!name || !testIds.length) return res.status(400).json({ error: "أدخلي اسم المشترك واختاري تحليلاً واحداً على الأقل" });
   if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return res.status(400).json({ error: "تاريخ الميلاد غير صحيح" });
@@ -430,7 +431,11 @@ app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) =>
   try {
     await client.query("BEGIN");
     let subscriber;
-    if (phone) {
+    if (existingPublicId) {
+      const found = await client.query("SELECT * FROM subscribers WHERE gym_id=$1 AND public_id=$2 FOR UPDATE", [gymId,existingPublicId]);
+      if (!found.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({error:"المشترك المحدد غير موجود في هذا الجيم"}); }
+      subscriber = found.rows[0];
+    } else if (phone) {
       const found = await client.query("SELECT * FROM subscribers WHERE gym_id=$1 AND phone=$2 ORDER BY created_at LIMIT 1 FOR UPDATE", [gymId,phone]);
       if (found.rowCount) subscriber = found.rows[0];
     }

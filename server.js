@@ -144,6 +144,27 @@ async function initDb() {
     );
     CREATE INDEX IF NOT EXISTS lab_documents_subscriber_idx ON lab_documents(subscriber_id, uploaded_at DESC);
 
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id BIGSERIAL PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL UNIQUE,
+      subscription JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions(user_id);
+    CREATE TABLE IF NOT EXISTS lab_daily_submissions (
+      id BIGSERIAL PRIMARY KEY,
+      gym_id BIGINT NOT NULL REFERENCES gyms(id) ON DELETE CASCADE,
+      list_date DATE NOT NULL,
+      submitted_by BIGINT REFERENCES app_users(id),
+      visit_count INTEGER NOT NULL DEFAULT 0,
+      total NUMERIC(12,2) NOT NULL DEFAULT 0,
+      submitted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(gym_id,list_date)
+    );
+
+
 
     CREATE TABLE IF NOT EXISTS lab_tests (
       id BIGSERIAL PRIMARY KEY,
@@ -442,6 +463,46 @@ app.post("/api/subscribers/register", auth, asyncRoute(async (req,res)=>{
   res.status(201).json(created.rows[0]);
 }));
 
+// Push notifications are delivered to the central administrator's registered devices.
+const webpush = require("web-push");
+function pushConfigured(){return Boolean(process.env.VAPID_PUBLIC_KEY&&process.env.VAPID_PRIVATE_KEY)}
+if(pushConfigured())webpush.setVapidDetails(process.env.VAPID_SUBJECT||"https://lab-management-app-hf73.onrender.com",process.env.VAPID_PUBLIC_KEY,process.env.VAPID_PRIVATE_KEY);
+app.get("/api/push/public-key",auth,superAdminOnly,asyncRoute(async(_req,res)=>{
+ if(!pushConfigured())return res.status(503).json({error:"إشعارات الهاتف غير مهيأة بعد"});
+ res.json({publicKey:process.env.VAPID_PUBLIC_KEY});
+}));
+app.post("/api/push/subscribe",auth,superAdminOnly,asyncRoute(async(req,res)=>{
+ if(!pushConfigured())return res.status(503).json({error:"إشعارات الهاتف غير مهيأة بعد"});
+ const sub=req.body.subscription;
+ if(!sub?.endpoint||!sub?.keys?.p256dh||!sub?.keys?.auth)return res.status(400).json({error:"بيانات الاشتراك غير مكتملة"});
+ await pool.query(`INSERT INTO push_subscriptions(user_id,endpoint,subscription) VALUES($1,$2,$3::jsonb)
+ ON CONFLICT(endpoint) DO UPDATE SET user_id=EXCLUDED.user_id,subscription=EXCLUDED.subscription,updated_at=NOW()`,[Number(req.user.sub),sub.endpoint,JSON.stringify(sub)]);
+ res.status(201).json({ok:true});
+}));
+app.post("/api/lab-visits/submit-daily",auth,gymMemberOnly,asyncRoute(async(req,res)=>{
+ const date=String(req.body.date||new Date().toISOString().slice(0,10));
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return res.status(400).json({error:"تاريخ القائمة غير صحيح"});
+ const gymId=Number(req.user.gymId);
+ const data=await pool.query(`SELECT COUNT(*)::int AS visits,COALESCE(SUM(v.total),0) AS total
+   FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id WHERE s.gym_id=$1 AND v.visit_date=$2::date`,[gymId,date]);
+ if(!data.rows[0].visits)return res.status(400).json({error:"ماكو زيارات بهذا التاريخ حتى تنرسل"});
+ const gym=await pool.query("SELECT name FROM gyms WHERE id=$1",[gymId]);
+ const saved=await pool.query(`INSERT INTO lab_daily_submissions(gym_id,list_date,submitted_by,visit_count,total)
+   VALUES($1,$2::date,$3,$4,$5) ON CONFLICT(gym_id,list_date) DO NOTHING RETURNING id,submitted_at`,
+   [gymId,date,Number(req.user.sub),data.rows[0].visits,data.rows[0].total]);
+ if(!saved.rowCount)return res.status(409).json({error:"قائمة هذا اليوم مرسلة مسبقاً للإدارة"});
+ let notified=0;
+ if(pushConfigured()){
+  const subs=await pool.query("SELECT id,subscription FROM push_subscriptions");
+  const payload=JSON.stringify({title:"قائمة تحاليل جديدة 📋",body:"جيم "+gym.rows[0].name+" أرسل قائمة بتاريخ "+date+" · "+data.rows[0].visits+" زيارة · "+Number(data.rows[0].total).toLocaleString("en-US")+" د.ع",url:"/?openDailyLists=1&date="+date});
+  for(const item of subs.rows){
+   try{await webpush.sendNotification(item.subscription,payload);notified++}
+   catch(err){if(err.statusCode===404||err.statusCode===410)await pool.query("DELETE FROM push_subscriptions WHERE id=$1",[item.id]);else console.error("Push delivery failed",err.statusCode||err.message)}
+  }
+ }
+ res.status(201).json({ok:true,date,visits:data.rows[0].visits,total:data.rows[0].total,notified});
+}));
+
 app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
   const phone = String(req.body.phone || "").trim();
@@ -562,9 +623,10 @@ app.get("/api/admin/lab-visits/daily", auth, superAdminOnly, asyncRoute(async(re
       COALESCE(json_agg(json_build_object('name',t.test_name,'price',t.price) ORDER BY t.id) FILTER(WHERE t.id IS NOT NULL),'[]') AS tests
     FROM lab_visits v JOIN subscribers s ON s.id=v.subscriber_id
     JOIN gyms g ON g.id=s.gym_id
+    JOIN lab_daily_submissions ds ON ds.gym_id=s.gym_id AND ds.list_date=v.visit_date
     LEFT JOIN lab_visit_tests t ON t.visit_id=v.id
     WHERE v.visit_date=$1::date
-    GROUP BY v.id,s.id,g.id ORDER BY g.gym_name,v.created_at DESC`,[date]);
+    GROUP BY v.id,s.id,g.id ORDER BY g.name,v.created_at DESC`,[date]);
   const rows=result.rows;
   const gyms=[...new Map(rows.map(r=>[r.gymId,{id:r.gymId,name:r.gymName,visits:0,total:0}])).values()];
   for(const row of rows){const gym=gyms.find(g=>g.id===row.gymId);gym.visits++;gym.total+=Number(row.total||0);}

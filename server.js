@@ -362,11 +362,36 @@ app.post("/api/gyms", auth, superAdminOnly, asyncRoute(async (req, res) => {
 app.get("/api/gyms", auth, superAdminOnly, asyncRoute(async (_req, res) => {
   const result = await pool.query(
     `SELECT g.id, g.name, g.owner_name, g.gym_type, g.area, g.active, g.created_at,
-      COUNT(DISTINCT s.id)::int AS subscriber_count
+      COUNT(DISTINCT s.id)::int AS subscriber_count,
+      (SELECT u.phone FROM app_users u WHERE u.gym_id=g.id AND u.role='gym_admin' ORDER BY u.id LIMIT 1) AS phone
      FROM gyms g LEFT JOIN subscribers s ON s.gym_id=g.id
      GROUP BY g.id ORDER BY g.created_at DESC`
   );
   res.json(result.rows);
+}));
+
+app.patch("/api/gyms/:id", auth, superAdminOnly, asyncRoute(async (req,res)=>{
+  const ownerName=String(req.body.ownerName||"").trim();
+  const gymType=String(req.body.gymType||"");
+  const area=String(req.body.area||"").trim();
+  const phone=String(req.body.phone||"").replace(/\\s+/g,"");
+  if(!ownerName||ownerName.length>120||!["women","men","mixed"].includes(gymType)||!area||area.length>80||!/^\\+?[0-9]{8,15}$/.test(phone))
+    return res.status(400).json({error:"تأكدي من اسم المسؤول والنوع والمنطقة ورقم الهاتف"});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const gym=await client.query("UPDATE gyms SET owner_name=$1,gym_type=$2,area=$3 WHERE id=$4 RETURNING id,name,owner_name,gym_type,area,active,created_at",
+      [ownerName,gymType,area,req.params.id]);
+    if(!gym.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"الجيم غير موجود"});}
+    const manager=await client.query("UPDATE app_users SET phone=$1 WHERE gym_id=$2 AND role='gym_admin' RETURNING id",[phone,req.params.id]);
+    if(!manager.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"حساب مسؤول الجيم غير موجود"});}
+    await client.query("COMMIT");
+    res.json({...gym.rows[0],phone});
+  }catch(error){
+    await client.query("ROLLBACK");
+    if(error.code==="23505")return res.status(409).json({error:"رقم الهاتف مستخدم بحساب آخر"});
+    throw error;
+  }finally{client.release();}
 }));
 
 app.patch("/api/gyms/:id/status", auth, superAdminOnly, asyncRoute(async (req, res) => {

@@ -181,6 +181,12 @@ async function loadAdminGyms(){
  box.innerHTML='<div class="empty">جارٍ تحميل الجيمات...</div>';
  try{
   const rows=await request('/gyms');
+  const gymFilter=el('adminGym');
+  if(gymFilter){
+   const selected=gymFilter.value;
+   gymFilter.innerHTML='<option value="">كل الجيمات</option>'+rows.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');
+   if(rows.some(g=>String(g.id)===selected))gymFilter.value=selected;
+  }
   if(!rows.length){box.innerHTML='<div class="empty">ماكو جيمات مسجلة بعد</div>';return}
   box.innerHTML=rows.map(g=>'<div class="item"><div class="topline"><div><strong>'+esc(g.name)+'</strong><div class="muted">'+esc(g.owner_name||'—')+' · '+esc(g.area||'—')+'<br>المشتركون: '+Number(g.subscriber_count||0)+' · الهاتف: '+esc(g.phone||'—')+'</div><span class="status">'+(g.active?'نشط':'موقوف')+'</span></div><button type="button" class="secondary" style="width:auto" onclick="openGymProfile('+Number(g.id)+')">فتح الملف</button></div><button type="button" class="secondary" onclick="toggleGymStatus('+Number(g.id)+','+(!g.active)+')">'+(g.active?'إيقاف الجيم':'تفعيل الجيم')+'</button></div>').join('');
  }catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}

@@ -82,6 +82,17 @@ async function initDb() {
     EXCEPTION WHEN duplicate_object THEN NULL;
     END $$;
 
+    CREATE TABLE IF NOT EXISTS subscription_payments (
+      id BIGSERIAL PRIMARY KEY,
+      gym_id BIGINT NOT NULL REFERENCES gyms(id),
+      subscriber_name TEXT NOT NULL,
+      amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+      paid_at DATE NOT NULL DEFAULT CURRENT_DATE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      created_by BIGINT REFERENCES app_users(id)
+    );
+    CREATE INDEX IF NOT EXISTS subscription_payments_gym_paid_idx ON subscription_payments(gym_id, paid_at);
+
     CREATE TABLE IF NOT EXISTS subscribers (
       id BIGSERIAL PRIMARY KEY,
       public_id TEXT UNIQUE NOT NULL,
@@ -320,6 +331,54 @@ app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) =>
     [publicId, name, phone, JSON.stringify(tests), total, Number(req.user.sub), Number(req.user.gymId)]
   );
   res.status(201).json(result.rows[0]);
+}));
+
+// Paid daily subscriptions are the source of gym revenue. Unpaid entries are not accepted.
+app.post("/api/subscriptions", auth, gymMemberOnly, asyncRoute(async (req, res) => {
+  const subscriberName = String(req.body.subscriberName || "").trim();
+  const amount = Number(req.body.amount);
+  const paidAt = String(req.body.paidAt || "").trim();
+  if (!subscriberName || !Number.isFinite(amount) || amount <= 0) {
+    return res.status(400).json({ error: "اسم المشترك والمبلغ المدفوع مطلوبان، ولا يُسجل اشتراك بدون دفع" });
+  }
+  if (paidAt && !/^\\d{4}-\\d{2}-\\d{2}$/.test(paidAt)) {
+    return res.status(400).json({ error: "تاريخ الدفع غير صحيح" });
+  }
+  const result = await pool.query(
+    `INSERT INTO subscription_payments (gym_id,subscriber_name,amount,paid_at,created_by)
+     VALUES ($1,$2,$3,COALESCE(NULLIF($4,'')::date,CURRENT_DATE),$5)
+     RETURNING id,subscriber_name,amount,paid_at,created_at`,
+    [Number(req.user.gymId), subscriberName, amount, paidAt, Number(req.user.sub)]
+  );
+  res.status(201).json(result.rows[0]);
+}));
+
+app.get("/api/revenue", auth, asyncRoute(async (req, res) => {
+  const from = String(req.query.from || "").trim();
+  const to = String(req.query.to || "").trim();
+  const requestedGym = req.query.gymId ? Number(req.query.gymId) : null;
+  if ((from && !/^\\d{4}-\\d{2}-\\d{2}$/.test(from)) || (to && !/^\\d{4}-\\d{2}-\\d{2}$/.test(to))) {
+    return res.status(400).json({ error: "الفترة المحددة غير صحيحة" });
+  }
+  if (from && to && from > to) return res.status(400).json({ error: "تاريخ البداية يجب أن يسبق تاريخ النهاية" });
+  let gymId = null;
+  if (req.user.role === "superadmin") gymId = requestedGym;
+  else if (["gym_admin","staff"].includes(req.user.role) && req.user.gymId) gymId = Number(req.user.gymId);
+  else return res.status(403).json({ error: "غير مصرح بعرض الإيرادات" });
+  const params = [];
+  const conditions = [];
+  if (gymId) { params.push(gymId); conditions.push(`p.gym_id=${params.length}`); }
+  if (from) { params.push(from); conditions.push(`p.paid_at >= ${params.length}::date`); }
+  if (to) { params.push(to); conditions.push(`p.paid_at <= ${params.length}::date`); }
+  const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
+  const result = await pool.query(
+    `SELECT p.id,p.gym_id AS "gymId",g.name AS "gymName",p.subscriber_name AS "subscriberName",
+            p.amount,p.paid_at AS "paidAt",p.created_at AS "createdAt"
+     FROM subscription_payments p JOIN gyms g ON g.id=p.gym_id ${where}
+     ORDER BY p.paid_at DESC,p.id DESC`, params
+  );
+  const total = result.rows.reduce((sum,row)=>sum+Number(row.amount),0);
+  res.json({ total, count: result.rowCount, rows: result.rows });
 }));
 
 // A gym administrator may create staff only inside their own gym.

@@ -170,11 +170,11 @@ app.post("/api/auth/login", loginLimiter, asyncRoute(async (req, res) => {
 app.post("/api/registration/gym", loginLimiter, asyncRoute(async (req, res) => {
   const gymName = String(req.body.gymName || "").trim();
   const ownerName = String(req.body.ownerName || "").trim();
-  const phone = String(req.body.phone || "").replace(/\\s+/g, "");
+  const phone = String(req.body.phone || "").replace(/\s+/g, "");
   const username = String(req.body.username || "").trim().toLowerCase();
   const password = String(req.body.password || "");
   if (!gymName || !phone || !username || password.length < 12) return res.status(400).json({ error: "اسم الجيم ورقم الهاتف واسم المستخدم وكلمة مرور من 12 حرفاً مطلوبة" });
-  if (!/^\\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: "رقم الهاتف غير صحيح" });
+  if (!/^\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: "رقم الهاتف غير صحيح" });
   const duplicate = await pool.query("SELECT 1 FROM app_users WHERE LOWER(username)=LOWER($1) OR phone=$2 UNION ALL SELECT 1 FROM gym_registration_requests WHERE status='pending' AND (LOWER(username)=LOWER($1) OR phone=$2) LIMIT 1", [username, phone]);
   if (duplicate.rowCount) return res.status(409).json({ error: "اسم المستخدم أو رقم الهاتف مستخدم أو لديه طلب قيد المراجعة" });
   const passwordHash = await bcrypt.hash(password, 12);

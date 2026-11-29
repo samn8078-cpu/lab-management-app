@@ -328,7 +328,24 @@ async function createGym(){const name=el('newGymName').value.trim(),ownerName=el
 async function toggleGym(id,active){try{await request('/gyms/'+id+'/status',{method:'PATCH',body:JSON.stringify({active})});loadAdminGyms()}catch(e){alert(e.message)}}
 let adminGymsCache=[];
 async function loadAdminGyms(){try{const rows=await request('/gyms');adminGymsCache=rows;el('adminGym').innerHTML='<option value="">كل الجيمات</option>'+rows.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');el('gymsList').innerHTML=rows.length?rows.map(g=>'<div class="item"><div class="topline"><div><strong>'+esc(g.name)+'</strong><div class="muted">'+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'')+' · '+esc(g.area||'')+'<br>المشتركون: '+g.subscriber_count+' · '+(g.active?'فعال':'موقوف')+'</div></div><button style="width:auto" onclick="openGymProfile('+Number(g.id)+')">فتح الملف ←</button></div><button class="secondary" onclick="toggleGym('+Number(g.id)+','+(!g.active)+')">'+(g.active?'إيقاف الجيم':'تفعيل الجيم')+'</button></div>').join(''):'<div class="empty">ماكو جيمات مسجلة بعد</div>'}catch(e){el('gymsList').textContent=e.message}}
-function openGymProfile(id){const g=adminGymsCache.find(x=>Number(x.id)===id);if(!g)return;window.currentGymProfile=g;el('gymsSection').classList.add('hidden');el('gymProfileSection').classList.remove('hidden');el('gymProfileTitle').textContent='ملف '+g.name;el('gymProfileInfo').innerHTML='<div class="item"><strong>معلومات الجيم</strong><div class="muted">اسم الجيم: '+esc(g.name)+'<br>اسم المسؤول: '+esc(g.owner_name||'—')+'<br>النوع: '+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'—')+'<br>المنطقة: '+esc(g.area||'—')+'<br>عدد المشتركين: '+g.subscriber_count+'<br>الحالة: '+(g.active?'فعال':'موقوف')+'<br>تاريخ الإنشاء: '+new Date(g.created_at).toLocaleDateString('ar-IQ')+'</div></div>';el('gymProfileContent').innerHTML='<div class="muted">اختاري قائمة المشتركين أو الحسابات.</div>';window.scrollTo({top:0,behavior:'smooth'})}
+function openGymProfile(id){const g=adminGymsCache.find(x=>Number(x.id)===id);if(!g)return;window.currentGymProfile=g;el('gymsSection').classList.add('hidden');el('gymProfileSection').classList.remove('hidden');el('gymProfileTitle').textContent='ملف '+g.name;renderGymProfileInfo(g);el('gymProfileContent').innerHTML='<div class="muted">اختاري قائمة المشتركين أو الحسابات.</div>';window.scrollTo({top:0,behavior:'smooth'})}
+function renderGymProfileInfo(g){
+ el('gymProfileInfo').innerHTML='<div class="item"><div class="topline"><strong>معلومات الجيم</strong><button type="button" class="secondary" style="width:auto" onclick="toggleGymInfoEditor()">تعديل المعلومات</button></div><div class="muted">اسم الجيم: '+esc(g.name)+'<br>اسم المسؤول: '+esc(g.owner_name||'—')+'<br>النوع: '+esc(({women:'نسائي',men:'رجالي',mixed:'مختلط'})[g.gym_type]||'—')+'<br>المنطقة: '+esc(g.area||'—')+'<br>الهاتف: '+esc(g.phone||'—')+'<br>عدد المشتركين: '+g.subscriber_count+'<br>الحالة: '+(g.active?'فعال':'موقوف')+'<br>تاريخ الإنشاء: '+new Date(g.created_at).toLocaleDateString('ar-IQ')+'</div><div id="gymInfoEditor" class="hidden"><label>اسم المسؤول</label><input id="editGymOwner" value="'+esc(g.owner_name||'')+'"><label>نوع الجيم</label><select id="editGymType"><option value="women" '+(g.gym_type==='women'?'selected':'')+'>نسائي</option><option value="men" '+(g.gym_type==='men'?'selected':'')+'>رجالي</option><option value="mixed" '+(g.gym_type==='mixed'?'selected':'')+'>مختلط</option></select><label>المنطقة</label><input id="editGymArea" value="'+esc(g.area||'')+'"><label>رقم الهاتف</label><input id="editGymPhone" type="tel" value="'+esc(g.phone||'')+'"><button type="button" onclick="saveGymInfo()">حفظ التعديلات</button><button type="button" class="secondary" onclick="toggleGymInfoEditor()">إلغاء</button><div id="editGymInfoMsg" class="notice hidden"></div></div></div>';
+}
+function toggleGymInfoEditor(){el('gymInfoEditor').classList.toggle('hidden')}
+async function saveGymInfo(){
+ const g=window.currentGymProfile;if(!g)return;
+ const ownerName=el('editGymOwner').value.trim(),gymType=el('editGymType').value,area=el('editGymArea').value.trim(),phone=el('editGymPhone').value.trim();
+ try{
+  const updated=await request('/gyms/'+encodeURIComponent(g.id),{method:'PATCH',body:JSON.stringify({ownerName,gymType,area,phone})});
+  Object.assign(g,updated);window.currentGymProfile=g;
+  const index=adminGymsCache.findIndex(x=>Number(x.id)===Number(g.id));if(index>=0)adminGymsCache[index]=g;
+  renderGymProfileInfo(g);showMsg('editGymInfoMsg','تم حفظ معلومات الجيم بنجاح');
+  await loadAdminGyms();
+  window.currentGymProfile=adminGymsCache.find(x=>Number(x.id)===Number(g.id))||g;
+  renderGymProfileInfo(window.currentGymProfile);
+ }catch(e){showMsg('editGymInfoMsg',e.message)}
+}
 function backToGyms(){el('gymProfileSection').classList.add('hidden');el('gymsSection').classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 async function openSubscriberProfile(id){
  const g=window.currentGymProfile,box=el('gymProfileContent');if(!g)return;

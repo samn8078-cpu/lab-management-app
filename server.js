@@ -80,6 +80,7 @@ async function initDb() {
     );
     ALTER TABLE gym_registration_requests ADD COLUMN IF NOT EXISTS gym_type TEXT NOT NULL DEFAULT 'mixed';
     ALTER TABLE gym_registration_requests ADD COLUMN IF NOT EXISTS area TEXT NOT NULL DEFAULT '';
+    ALTER TABLE gym_registration_requests ADD COLUMN IF NOT EXISTS owner_name TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_username_unique ON gym_registration_requests(username) WHERE status='pending';
     CREATE UNIQUE INDEX IF NOT EXISTS gym_requests_pending_phone_unique ON gym_registration_requests(phone) WHERE status='pending';
 

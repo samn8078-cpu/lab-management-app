@@ -179,7 +179,7 @@ function showDashboard(){hideViews();if(currentUser?.role==='superadmin'){el('ad
 
 let labTestsCache=[];
 function formatIQD(v){return Number(v||0).toLocaleString('en-US')+' د.ع'}
-function formatDisplayDate(value){if(!value)return '—';const raw=String(value);const m=raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);if(!m)return '—';return m[3]+'/'+m[2]+'/'+m[1]}
+function formatDisplayDate(value){if(!value)return '—';const raw=String(value);const m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return '—';return m[3]+'/'+m[2]+'/'+m[1]}
 async function loadLabTestAdmin(){
  const box=el('labTestAdminList');box.innerHTML='<div class="empty">جارٍ تحميل دليل التحاليل...</div>';
  try{labTestsCache=await request('/lab-tests');renderLabTestAdmin()}catch(e){box.innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
@@ -295,12 +295,12 @@ async function loadLabVisitReport(){
   currentLabVisitReport=data;
   summary.classList.remove('hidden');
   summary.innerHTML='<strong>المجموع الإجمالي: '+formatIQD(data.total)+'</strong><br>عدد الزيارات: '+data.visitCount+' · عدد المشتركين: '+data.subscriberCount+' · عدد التحاليل: '+data.testCount;
-  box.innerHTML=data.rows.length?data.rows.map(v=>'<div class="item"><strong>'+esc(v.name)+'</strong><div class="muted">التاريخ: '+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+' · '+esc(v.phone||'—')+'<br>'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('، ')+'</div><strong>'+formatIQD(v.total)+'</strong></div>').join(''):'لا توجد زيارات ضمن الفترة المحددة';
+  box.innerHTML=data.rows.length?data.rows.map(v=>'<div class="item"><strong>'+esc(v.name)+'</strong><div class="muted">التاريخ: '+new Date(String(v.visitDate).slice(0,10)+'T12:00:00').toLocaleDateString('ar-IQ')+' · '+esc(v.phone||'—')+'<br>'+(v.tests||[]).map(t=>esc(t.name)+' — '+formatIQD(t.price)).join('، ')+'</div><strong>'+formatIQD(v.total)+'</strong></div>').join(''):'لا توجد زيارات ضمن الفترة المحددة';
  }catch(e){box.textContent=e.message;summary.classList.add('hidden')}
 }
 function printLabVisitReport(){
  const data=currentLabVisitReport;if(!data)return alert('اعرضي السجل أولاً');
- const rows=data.rows.map(v=>'<tr><td>'+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+'</td><td>'+esc(v.name)+'</td><td>'+esc((v.tests||[]).map(t=>t.name).join('، '))+'</td><td>'+formatIQD(v.total)+'</td></tr>').join('');
+ const rows=data.rows.map(v=>'<tr><td>'+new Date(String(v.visitDate).slice(0,10)+'T12:00:00').toLocaleDateString('ar-IQ')+'</td><td>'+esc(v.name)+'</td><td>'+esc((v.tests||[]).map(t=>t.name).join('، '))+'</td><td>'+formatIQD(v.total)+'</td></tr>').join('');
  const w=window.open('','_blank','width=900,height=850');if(!w)return alert('اسمحي بفتح نافذة الطباعة');
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>سجل زيارات التحاليل</title><style>body{font-family:Tahoma,Arial;padding:28px;color:#222}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #bbb;padding:10px;text-align:right}th{background:#eee}.total{font-size:20px;font-weight:bold;margin-top:20px}</style><h2>GYM MANAGEMENT · سجل زيارات التحاليل</h2><p>من '+esc(data.from||'—')+' إلى '+esc(data.to||'—')+'</p><p>عدد الزيارات: '+data.visitCount+' · عدد المشتركين: '+data.subscriberCount+' · عدد التحاليل: '+data.testCount+'</p><table><thead><tr><th>التاريخ</th><th>المشترك</th><th>التحاليل</th><th>المجموع</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">المجموع الإجمالي: '+formatIQD(data.total)+'</div><script>window.onload=()=>window.print()<\\/script></html>');
  w.document.close();
@@ -311,10 +311,10 @@ function setLabVisitToday(){const field=el('labVisitDate');if(field&&!field.valu
 function printLabVisit(){
  if(!lastSavedLabVisit)return;
  const v=lastSavedLabVisit;
- const rows=v.tests.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+formatIQD(t.price)+'</td></tr>').join('');
+ const rows=v.tests.map(t=>'<tr><td>'+esc(t.name)+'</td></tr>').join('');
  const w=window.open('','_blank','width=760,height=850');
  if(!w){alert('اسمحي بفتح النافذة حتى تتمكني من طباعة الطلب');return}
- w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>طلب تحاليل</title><style>body{font-family:Tahoma,Arial;padding:32px;color:#222}h1{font-size:22px}p{line-height:1.9}.meta{background:#f3f5f2;padding:14px;border-radius:8px}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{border:1px solid #bbb;padding:12px;text-align:right}th{background:#eee}.total{font-size:20px;font-weight:bold;margin-top:22px}@media print{button{display:none}}</style><h1>GYM MANAGEMENT · طلب تحاليل طبية</h1><div class="meta"><p>اسم المشترك: '+esc(v.name)+'</p><p>رقم الهاتف: '+esc(v.phone||'—')+'</p><p>تاريخ الميلاد: '+esc(v.birthDate||'—')+'</p><p>تاريخ الزيارة: '+esc(v.visitDate)+'</p><p>رقم الملف: '+esc(v.id)+'</p></div><table><thead><tr><th>التحليل</th><th>السعر</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">المجموع الكلي: '+formatIQD(v.total)+'</div><p>نتمنى لكم دوام الصحة والعافية</p><button onclick="window.print()">طباعة / حفظ PDF</button></html>');
+ w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>طلب تحاليل</title><style>body{font-family:Tahoma,Arial;padding:32px;color:#222}h1{font-size:22px}p{line-height:1.9}.meta{background:#f3f5f2;padding:14px;border-radius:8px}table{width:100%;border-collapse:collapse;margin-top:22px}th,td{border:1px solid #bbb;padding:12px;text-align:right}th{background:#eee}.total{font-size:20px;font-weight:bold;margin-top:22px}@media print{button{display:none}}</style><h1>GYM MANAGEMENT · طلب تحاليل طبية</h1><div class="meta"><p>اسم المشترك: '+esc(v.name)+'</p><p>رقم الهاتف: '+esc(v.phone||'—')+'</p><p>تاريخ الميلاد: '+esc(v.birthDate||'—')+'</p><p>تاريخ الزيارة: '+esc(v.visitDate)+'</p><p>رقم الملف: '+esc(v.id)+'</p></div><table><thead><tr><th>التحاليل المطلوبة</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">المجموع الكلي: '+formatIQD(v.total)+'</div><p>نتمنى لكم دوام الصحة والعافية</p><button onclick="window.print()">طباعة / حفظ PDF</button></html>');
  w.document.close();
 }
 async function saveLabSubscriber(){
@@ -398,8 +398,8 @@ async function downloadLabDocument(id,docId){
 function printLabVisit(visitId,encodedName,date,total,encodedTests){
  const name=decodeURIComponent(encodedName),tests=JSON.parse(decodeURIComponent(encodedTests)||'[]');
  const win=window.open('','_blank');if(!win)return alert('اسمحي بفتح نافذة الطباعة حتى تحفظين الزيارة PDF');
- const rows=tests.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+money(t.price)+'</td></tr>').join('');
- win.document.write('<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>زيارة التحاليل</title><body style="font-family:Tahoma,Arial;padding:28px;color:#222"><h2>GYM MANAGEMENT</h2><h3>تفاصيل زيارة التحاليل</h3><p>اسم المشترك: '+esc(name)+'</p><p>تاريخ الزيارة: '+esc(date)+'</p><p>رقم الزيارة: '+visitId+'</p><table style="width:100%;border-collapse:collapse" border="1" cellpadding="10"><thead><tr><th>التحليل</th><th>السعر</th></tr></thead><tbody>'+rows+'</tbody></table><h3>المجموع الكلي: '+money(total)+'</h3><script>window.onload=()=>window.print()<\\/script></body></html>');
+ const rows=tests.map(t=>'<tr><td>'+esc(t.name)+'</td></tr>').join('');
+ win.document.write('<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><title>زيارة التحاليل</title><body style="font-family:Tahoma,Arial;padding:28px;color:#222"><h2>GYM MANAGEMENT</h2><h3>تفاصيل زيارة التحاليل</h3><p>اسم المشترك: '+esc(name)+'</p><p>تاريخ الزيارة: '+esc(date)+'</p><p>رقم الزيارة: '+visitId+'</p><table style="width:100%;border-collapse:collapse" border="1" cellpadding="10"><thead><tr><th>التحاليل المطلوبة</th></tr></thead><tbody>'+rows+'</tbody></table><h3>المجموع الكلي: '+money(total)+'</h3><script>window.onload=()=>window.print()<\\/script></body></html>');
  win.document.close();
 }
 function showAddGymSubscriberForm(gymId){
@@ -501,7 +501,7 @@ async function searchGymLabAccountDate(){
 }
 function printGymLabAccountList(){
  const data=currentGymLabAccountReport;if(!data)return alert('اعرضي القوائم أولاً');
- const rows=data.rows.map(v=>'<tr><td>'+new Date(v.visitDate+'T12:00:00').toLocaleDateString('ar-IQ')+'</td><td>'+esc(v.name)+'</td><td>'+esc((v.tests||[]).map(t=>t.name+' ('+formatIQD(t.price)+')').join('، '))+'</td><td>'+formatIQD(v.total)+'</td></tr>').join('');
+ const rows=data.rows.map(v=>'<tr><td>'+new Date(String(v.visitDate).slice(0,10)+'T12:00:00').toLocaleDateString('ar-IQ')+'</td><td>'+esc(v.name)+'</td><td>'+esc((v.tests||[]).map(t=>t.name).join('، '))+'</td><td>'+formatIQD(v.total)+'</td></tr>').join('');
  const w=window.open('','_blank','width=900,height=850');if(!w)return alert('اسمحي بفتح نافذة الطباعة');
  w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>سجل قوائم التحاليل</title><style>body{font-family:Tahoma,Arial;padding:28px;color:#222}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #bbb;padding:10px;text-align:right}th{background:#eee}.total{font-size:20px;font-weight:bold;margin-top:20px}</style><h2>GYM MANAGEMENT · سجل قوائم التحاليل</h2><p>عدد الزيارات: '+data.visitCount+' · عدد المشتركين: '+data.subscriberCount+' · عدد التحاليل: '+data.testCount+'</p><table><thead><tr><th>التاريخ</th><th>المشترك</th><th>التحاليل والأسعار</th><th>المجموع</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">مجموع القوائم: '+formatIQD(data.total)+'</div><script>window.onload=()=>window.print()<\\/script></html>');
  w.document.close();

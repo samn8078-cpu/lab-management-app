@@ -687,9 +687,9 @@ app.get("/api/lab-visits/report", auth, asyncRoute(async (req,res)=>{
   else {if(!req.user.gymId)return res.status(403).json({error:"الحساب غير مرتبط بجيم"});gymId=Number(req.user.gymId);}
   const params=[];
   const conditions=[];
-  if(from){params.push(from);conditions.push(`v.visit_date >= ${params.length}::date`);}
-  if(to){params.push(to);conditions.push(`v.visit_date <= ${params.length}::date`);}
-  if(gymId){params.push(gymId);conditions.push(`s.gym_id=${params.length}`);}
+  if(from){params.push(from);conditions.push(`v.visit_date >= $${params.length}::date`);}
+  if(to){params.push(to);conditions.push(`v.visit_date <= $${params.length}::date`);}
+  if(gymId){params.push(gymId);conditions.push(`s.gym_id=$${params.length}`);}
   const where=conditions.length?"WHERE "+conditions.join(" AND "):"";
   const result=await pool.query(
     `SELECT v.id,v.visit_date AS "visitDate",v.total,s.public_id AS "subscriberId",s.name,s.phone,
@@ -802,9 +802,9 @@ app.get("/api/revenue", auth, asyncRoute(async (req, res) => {
   else return res.status(403).json({ error: "غير مصرح بعرض الإيرادات" });
   const params = [];
   const conditions = [];
-  if (gymId) { params.push(gymId); conditions.push(`p.gym_id=${params.length}`); }
-  if (from) { params.push(from); conditions.push(`p.paid_at >= ${params.length}::date`); }
-  if (to) { params.push(to); conditions.push(`p.paid_at <= ${params.length}::date`); }
+  if (gymId) { params.push(gymId); conditions.push(`p.gym_id=$${params.length}`); }
+  if (from) { params.push(from); conditions.push(`p.paid_at >= $${params.length}::date`); }
+  if (to) { params.push(to); conditions.push(`p.paid_at <= $${params.length}::date`); }
   const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
   const result = await pool.query(
     `SELECT p.id,p.gym_id AS "gymId",g.name AS "gymName",p.subscriber_name AS "subscriberName",

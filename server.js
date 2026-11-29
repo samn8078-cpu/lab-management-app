@@ -113,6 +113,18 @@ async function initDb() {
       created_by BIGINT REFERENCES app_users(id)
     );
     ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS gym_id BIGINT REFERENCES gyms(id);
+
+
+    CREATE TABLE IF NOT EXISTS lab_tests (
+      id BIGSERIAL PRIMARY KEY,
+      category TEXT NOT NULL,
+      name TEXT NOT NULL,
+      price NUMERIC(12,2) NOT NULL CHECK (price >= 0),
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS lab_tests_active_category_idx ON lab_tests(active, category, name);
   `);
 
   // Preserve the existing first administrator while upgrading the old single-account schema.
@@ -314,6 +326,45 @@ app.patch("/api/gyms/:id/status", auth, superAdminOnly, asyncRoute(async (req, r
   res.json(result.rows[0]);
 }));
 
+
+// Central medical test catalogue. Only the Super Admin can change names and prices.
+app.get("/api/lab-tests", auth, asyncRoute(async (_req, res) => {
+  const result = await pool.query(
+    "SELECT id,category,name,price,active FROM lab_tests WHERE active=TRUE ORDER BY category,name"
+  );
+  res.json(result.rows);
+}));
+
+app.post("/api/lab-tests", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const category = String(req.body.category || "").trim();
+  const name = String(req.body.name || "").trim();
+  const price = Number(req.body.price);
+  if (!category || category.length > 80 || !name || name.length > 120 || !Number.isFinite(price) || price < 0) {
+    return res.status(400).json({ error: "أدخلي تصنيف التحليل واسمه وسعر صحيح" });
+  }
+  const result = await pool.query(
+    "INSERT INTO lab_tests (category,name,price) VALUES ($1,$2,$3) RETURNING id,category,name,price,active",
+    [category,name,price]
+  );
+  res.status(201).json(result.rows[0]);
+}));
+
+app.patch("/api/lab-tests/:id", auth, superAdminOnly, asyncRoute(async (req, res) => {
+  const category = String(req.body.category || "").trim();
+  const name = String(req.body.name || "").trim();
+  const price = Number(req.body.price);
+  const active = req.body.active === undefined ? true : req.body.active;
+  if (!category || category.length > 80 || !name || name.length > 120 || !Number.isFinite(price) || price < 0 || typeof active !== "boolean") {
+    return res.status(400).json({ error: "بيانات التحليل أو السعر غير صحيحة" });
+  }
+  const result = await pool.query(
+    "UPDATE lab_tests SET category=$1,name=$2,price=$3,active=$4,updated_at=NOW() WHERE id=$5 RETURNING id,category,name,price,active",
+    [category,name,price,active,req.params.id]
+  );
+  if (!result.rowCount) return res.status(404).json({ error: "التحليل غير موجود" });
+  res.json(result.rows[0]);
+}));
+
 app.get("/api/subscribers", auth, asyncRoute(async (req, res) => {
   let result;
   if (req.user.role === "superadmin") {
@@ -334,9 +385,12 @@ app.get("/api/subscribers", auth, asyncRoute(async (req, res) => {
 app.post("/api/subscribers", auth, gymMemberOnly, asyncRoute(async (req, res) => {
   const name = String(req.body.name || "").trim();
   const phone = String(req.body.phone || "").trim();
-  const tests = Array.isArray(req.body.tests) ? req.body.tests.filter(x => typeof x === "string").slice(0, 50) : [];
-  const total = Number(req.body.total || 0);
-  if (!name || !Number.isFinite(total) || total < 0) return res.status(400).json({ error: "بيانات المشترك غير مكتملة" });
+  const testIds = Array.isArray(req.body.testIds) ? [...new Set(req.body.testIds.map(Number).filter(Number.isInteger))].slice(0, 50) : [];
+  if (!name || !Number.isFinite(Number(req.body.total || 0)) || !testIds.length) return res.status(400).json({ error: "أدخلي اسم المشترك واختاري تحليلاً واحداً على الأقل" });
+  const selected = await pool.query("SELECT id,category,name,price FROM lab_tests WHERE active=TRUE AND id = ANY($1::bigint[])", [testIds]);
+  if (selected.rowCount !== testIds.length) return res.status(400).json({ error: "بعض التحاليل المختارة غير متاحة، حدّثي القائمة" });
+  const tests = selected.rows.map(t => ({ id: String(t.id), category: t.category, name: t.name, price: Number(t.price) }));
+  const total = tests.reduce((sum,t) => sum + t.price, 0);
   const publicId = "LAB-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
   const result = await pool.query(
     `INSERT INTO subscribers (public_id,name,phone,tests,total,created_by,gym_id)
